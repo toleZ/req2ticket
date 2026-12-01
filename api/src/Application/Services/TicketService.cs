@@ -267,7 +267,7 @@ public class TicketService
          - a task with a story takes the story's sprint (the PUT always sends the sprint, so here
            it is overwritten rather than refused);
          - the epic, if any, has to be open when the ticket moves into it;
-         - the assignee has to be a member;
+         - the assignee has to be a member, and a new one needs tickets.write;
          - the sprint has to be this project's and not completed, and a ticket of a completed
            sprint cannot leave it.
        `existing` is the ticket being updated, null when creating. */
@@ -306,6 +306,17 @@ public class TicketService
         if (ticket.AssigneeId is not null && !await _memberRepository.IsMemberAsync(projectId, ticket.AssigneeId.Value))
         {
             throw new ArgumentException("The assignee has to be a member of the project.");
+        }
+
+        // Only when the assignee changes: a ticket whose assignee became a Viewer later can still be
+        // edited. Access and not the bare role, because a SuperAdmin counts as Admin.
+        if (ticket.AssigneeId is not null && ticket.AssigneeId != existing?.AssigneeId)
+        {
+            ProjectAccess? access = await _projectRepository.GetAccessAsync(projectId, ticket.AssigneeId.Value);
+            if (access is null || !access.Has(Permission.TicketsWrite))
+            {
+                throw new ArgumentException("The assignee needs a role that can work on tickets.");
+            }
         }
 
         await EnsureSprintChangeIsAllowedAsync(projectId, existing?.SprintId, ticket.SprintId);
