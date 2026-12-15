@@ -879,3 +879,61 @@ Authorization: Bearer {{login.response.body.token}}
 ### Borrar un sprint. Sus tickets no se borran: vuelven al backlog (ON DELETE SET NULL).
 DELETE {{Web_HostAddress}}/api/sprints/4
 Authorization: Bearer {{login.response.body.token}}
+
+# ─── IA (INT-1) ────────────────────────────────────────────────────────────────────────────
+# Proponen y no guardan nada. Cada pedido que llega a OpenRouter gasta uno de los 50 del día.
+# Sin OpenRouter:ApiKey en user-secrets, o con OpenRouter caído, responden 503 { message }.
+# Para ver Wait & Retry y Circuit Breaker en la consola de la API, arrancala con la URL rota:
+#   OpenRouter__BaseUrl=http://localhost:5199/ dotnet run --project src/Web
+# El primer pedido reintenta 2 veces (OnRetry) y da 503; al segundo se abre el circuito
+# (OnCircuitOpened), y del tercero en adelante el 503 es instantáneo durante 30 s.
+#
+# kind de /ai/list:
+#   acceptanceCriteria | checklist | verificationSteps   -> ítems para una lista
+#   storiesFromRequirement | storiesFromEpic | tasksFromStory -> títulos de tickets nuevos
+# fields de /ai/fields (solo texto libre): description; en un bug también stepsToReproduce,
+# expectedResult y actualResult. La causa y la solución de un fix nunca.
+
+### Sugerir criterios de aceptación -> 200 { items: [...] }
+POST {{Web_HostAddress}}/api/projects/1/ai/list
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "kind": "acceptanceCriteria",
+  "title": "Arrastrar tickets entre columnas",
+  "description": "Como desarrollador quiero mover un ticket arrastrándolo para cambiar su estado rápido",
+  "existing": ["Funciona con teclado"]
+}
+
+### Historias desde un requerimiento -> 200 { items: [...] }
+POST {{Web_HostAddress}}/api/projects/1/ai/list
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "kind": "storiesFromRequirement",
+  "description": "Los usuarios tienen que poder exportar los tickets de un sprint a CSV, eligiendo las columnas."
+}
+
+### Completar los campos vacíos de un bug -> 200 { fields: { ... } }
+POST {{Web_HostAddress}}/api/projects/1/ai/fields
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "type": "bug",
+  "title": "El favicon no aparece en Firefox",
+  "fields": ["description", "stepsToReproduce", "expectedResult", "actualResult"]
+}
+
+### La causa de un fix no la completa la IA -> 400
+POST {{Web_HostAddress}}/api/projects/1/ai/fields
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "type": "fix",
+  "title": "Arreglar el login",
+  "fields": ["rootCause"]
+}

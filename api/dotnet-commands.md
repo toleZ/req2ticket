@@ -148,6 +148,19 @@ sigue la misma regla: `ConnectionStrings__DefaultConnection`.
 El resto de la sección `Jwt` (`Issuer`, `Audience`, `ExpiresHours`) sí está commiteada en
 `appsettings.json`, porque no son secretos.
 
+### OpenRouter:ApiKey (opcional)
+
+La clave de la IA (INT-1). Sin ella la API arranca igual: la IA responde 503 («no disponible»)
+y el resto de la app funciona. Se saca en openrouter.ai → Keys:
+
+```bash
+dotnet user-secrets set "OpenRouter:ApiKey" "<tu clave>" --project src/Web
+```
+
+En Azure va como App Setting `OpenRouter__ApiKey`. Los modelos (`OpenRouter:Models`, todos
+`:free`) sí están en `appsettings.json`. Con los modelos gratuitos hay 50 pedidos por día entre
+todos los usuarios, y el día se reinicia a las 21:00 de Argentina.
+
 ## Testing
 
 ```bash

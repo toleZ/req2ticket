@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Lock } from 'lucide-react'
 
+import { AiMenu } from '@/components/ai/AiMenu/AiMenu'
+import { AiNotice } from '@/components/ai/AiNotice/AiNotice'
+import { AiProposals } from '@/components/ai/AiProposals/AiProposals'
 import { withParent } from '@/components/tickets/TicketPickers/TicketPickers'
 import { TicketTypeFields } from '@/components/tickets/TicketTypeFields/TicketTypeFields'
 import { TicketTypeIcon } from '@/components/tickets/TicketTypeIcon/TicketTypeIcon'
@@ -13,6 +16,8 @@ import { DetailHeader } from '@/components/ui/DetailHeader/DetailHeader'
 import { DetailLayout } from '@/components/ui/DetailLayout/DetailLayout'
 import { Modal } from '@/components/ui/Modal/Modal'
 import { toast } from '@/components/ui/Toast/toast'
+import { useAi } from '@/hooks/useAi'
+import { addItems, emptyTextFields, fillTextFields } from '@/lib/ai'
 import { errorMessage } from '@/lib/errors'
 import { useEpics } from '@/lib/queries/epics'
 import { useMembers } from '@/lib/queries/members'
@@ -20,7 +25,7 @@ import { useSprints } from '@/lib/queries/sprints'
 import { useChangeTicketStatus, useDeleteTicket, useTickets, useUpdateTicket } from '@/lib/queries/tickets'
 import { useWorkflow } from '@/lib/queries/workflow'
 import { isOpenStatus } from '@/lib/options'
-import { ticketToFormValues, toFormErrors } from '@/lib/ticketTypes'
+import { MAX_CHECKLIST_ITEMS, ticketToFormValues, toFormErrors } from '@/lib/ticketTypes'
 import { validateTicketForm } from '@/lib/validate'
 import { isFinalStatus, labelOf, statusContext } from '@/lib/workflow'
 import { ChildShortcuts, TicketChildren } from './TicketChildren'
@@ -53,6 +58,10 @@ export function TicketSheet({ projectId, ticket, canWrite, canDelete, onClose, o
   const [footerMode, setFooterMode] = useState('edit')
   /* The status waiting for "Cambiar estado" while the footer asks (footerMode 'confirmStatus'). */
   const [pendingStatus, setPendingStatus] = useState(null)
+  /* The AI (INT-1): the form as it was before its last suggestion, for Deshacer, and the task
+     titles from "Dividir en tareas" waiting to be chosen. */
+  const [beforeAi, setBeforeAi] = useState(null)
+  const [proposals, setProposals] = useState([])
   const formRef = useRef(null)
 
   const { data: workflow } = useWorkflow(projectId)
@@ -65,8 +74,11 @@ export function TicketSheet({ projectId, ticket, canWrite, canDelete, onClose, o
   const saveChecklist = useUpdateTicket(projectId)
   const changeStatus = useChangeTicketStatus(projectId)
   const deleteTicket = useDeleteTicket(projectId)
+  const ai = useAi(projectId)
 
   const submitting = updateTicket.isPending || deleteTicket.isPending
+  /* While the AI thinks, the form waits too: its answer can never land on something being typed. */
+  const busy = submitting || ai.pending
   const epicClosed = ticket.epicStatus === 'closed'
   // No tickets.write, an archived project (its permissions are already empty) or a closed epic.
   const editable = canWrite && !epicClosed
@@ -89,6 +101,7 @@ export function TicketSheet({ projectId, ticket, canWrite, canDelete, onClose, o
 
     setValues(nextValues)
     setDirty(true)
+    ai.clear()
     if (errors[name]) setErrors({ ...errors, [name]: validateTicketForm(nextValues)[name] })
   }
 
@@ -96,6 +109,7 @@ export function TicketSheet({ projectId, ticket, canWrite, canDelete, onClose, o
     const nextValues = { ...values, typeFields: { ...values.typeFields, [name]: value } }
     setValues(nextValues)
     setDirty(true)
+    ai.clear()
     if (errors[name]) setErrors({ ...errors, [name]: validateTicketForm(nextValues)[name] })
   }
 
@@ -106,6 +120,7 @@ export function TicketSheet({ projectId, ticket, canWrite, canDelete, onClose, o
     const before = values.typeFields
     setValues({ ...values, typeFields: { ...values.typeFields, [name]: items } })
     setChecklistError(null)
+    ai.clear()
 
     const saved = ticketToFormValues(ticket)
     try {
@@ -162,7 +177,7 @@ export function TicketSheet({ projectId, ticket, canWrite, canDelete, onClose, o
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (readOnly) return
+    if (readOnly || ai.pending) return
 
     const found = validateTicketForm(values)
     setErrors(found)
@@ -204,6 +219,115 @@ export function TicketSheet({ projectId, ticket, canWrite, canDelete, onClose, o
     }
   }
 
+  /* ── The AI (INT-1) ── What the "IA" button offers on each type. An action with a `reason`
+     shows locked in the menu, with that reason. */
+  function aiActions() {
+    const noTitle = values.title.trim().length < 3 ? 'Escribí un título primero.' : null
+
+    if (ticket.type === 'userStory') {
+      const closed = isOpenStatus(ticket.status) ? null : 'La historia ya está cerrada.'
+      return [
+        {
+          label: 'Sugerir criterios de aceptación',
+          reason: noTitle ?? fullList('acceptanceCriteria'),
+          onSelect: () => suggestItems('acceptanceCriteria'),
+        },
+        { label: 'Dividir en tareas', reason: noTitle ?? closed, onSelect: suggestTasks },
+      ]
+    }
+    if (ticket.type === 'task') {
+      return [{ label: 'Sugerir checklist', reason: noTitle ?? fullList('checklist'), onSelect: () => suggestItems('checklist') }]
+    }
+    if (ticket.type === 'fix') {
+      return [
+        {
+          label: 'Sugerir pasos de verificación',
+          reason: noTitle ?? fullList('verificationSteps'),
+          onSelect: () => suggestItems('verificationSteps'),
+        },
+      ]
+    }
+    const nothingEmpty = emptyTextFields(values).length === 0 ? 'No hay campos vacíos.' : null
+    return [{ label: 'Completar campos vacíos', reason: noTitle ?? nothingEmpty, onSelect: fillEmptyFields }]
+  }
+
+  function fullList(name) {
+    return values.typeFields[name].length >= MAX_CHECKLIST_ITEMS ? 'La lista ya tiene 30 ítems.' : null
+  }
+
+  /* Criteria, checklist or verification steps: `name` is both the list and the kind of request.
+     The suggestions go at the end of the list, as if typed, and are saved with Guardar. */
+  async function suggestItems(name) {
+    const list = values.typeFields[name]
+    const result = await ai.askList({
+      kind: name,
+      title: values.title,
+      description: values.description,
+      existing: list.map((item) => item.text),
+    })
+    if (!result) return
+    if (result.items.length === 0) {
+      ai.showEmpty()
+      return
+    }
+
+    const nextList = addItems(list, result.items)
+    setBeforeAi({ values, dirty })
+    setValues({ ...values, typeFields: { ...values.typeFields, [name]: nextList } })
+    setDirty(true)
+    ai.finish(`Se sumaron ${nextList.length - list.length} sugerencias al final de la lista.`)
+  }
+
+  /* Only fields that are still empty are asked for, and only those get filled. */
+  async function fillEmptyFields() {
+    const result = await ai.askFields({
+      type: ticket.type,
+      title: values.title.trim(),
+      description: values.description,
+      fields: emptyTextFields(values),
+    })
+    if (!result) return
+
+    const count = Object.keys(result.fields).length
+    if (count === 0) {
+      ai.showEmpty()
+      return
+    }
+
+    setBeforeAi({ values, dirty })
+    setValues(fillTextFields(values, result.fields))
+    setDirty(true)
+    ai.finish(count === 1 ? 'La IA completó 1 campo.' : `La IA completó ${count} campos.`)
+  }
+
+  /* The titles wait in AiProposals until the user picks which tasks to create. */
+  async function suggestTasks() {
+    const result = await ai.askList({
+      kind: 'tasksFromStory',
+      title: values.title,
+      description: values.description,
+      existing: tickets.filter((t) => t.parentId === ticket.id).map((t) => t.title),
+    })
+    if (!result) return
+    if (result.items.length === 0) {
+      ai.showEmpty()
+      return
+    }
+    setProposals(result.items)
+  }
+
+  function handleUndo() {
+    setValues(beforeAi.values)
+    setDirty(beforeAi.dirty)
+    setBeforeAi(null)
+    ai.clear()
+  }
+
+  function handleTasksCreated(count) {
+    setProposals([])
+    toast.success(count === 1 ? 'Se creó 1 tarea' : `Se crearon ${count} tareas`)
+  }
+
   return (
     <Modal isOpen onClose={handleRequestClose} size="lg">
       <form ref={formRef} onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col" noValidate>
@@ -216,7 +340,8 @@ export function TicketSheet({ projectId, ticket, canWrite, canDelete, onClose, o
           code={ticket.code}
           badge={status && <Badge tone={status.tone}>{status.label}</Badge>}
           deleteLabel="Borrar ticket"
-          disabled={submitting}
+          disabled={busy}
+          actions={editable && <AiMenu disabled={busy} actions={aiActions()} />}
           onDelete={canDelete && !epicClosed ? () => setFooterMode('confirmDelete') : undefined}
           onCopied={(code) => toast.success(`${code} copiado`)}
           onClose={handleRequestClose}
@@ -229,7 +354,7 @@ export function TicketSheet({ projectId, ticket, canWrite, canDelete, onClose, o
               values={values}
               errors={errors}
               readOnly={readOnly}
-              submitting={submitting}
+              submitting={busy}
               workflow={workflow}
               epics={epics}
               sprints={sprints}
@@ -252,11 +377,24 @@ export function TicketSheet({ projectId, ticket, canWrite, canDelete, onClose, o
             </Banner>
           )}
 
+          <AiNotice ai={ai} onUndo={beforeAi ? handleUndo : undefined} />
+
+          {proposals.length > 0 && (
+            <AiProposals
+              key={proposals.join('|')}
+              projectId={projectId}
+              titles={proposals}
+              base={{ type: 'task', parentId: ticket.id, epicId: ticket.epicId, sprintId: ticket.sprintId }}
+              onCreated={handleTasksCreated}
+              onDiscard={() => setProposals([])}
+            />
+          )}
+
           <TicketTitle
             ticket={ticket}
             value={values.title}
             readOnly={readOnly}
-            disabled={submitting}
+            disabled={busy}
             error={errors.title}
             onChange={(value) => handleFieldChange('title', value)}
           />
@@ -271,7 +409,7 @@ export function TicketSheet({ projectId, ticket, canWrite, canDelete, onClose, o
             ticket={ticket}
             value={values.description}
             readOnly={readOnly}
-            disabled={submitting}
+            disabled={busy}
             onChange={(value) => handleFieldChange('description', value)}
           />
 
@@ -279,7 +417,7 @@ export function TicketSheet({ projectId, ticket, canWrite, canDelete, onClose, o
             type={ticket.type}
             values={values.typeFields}
             onChange={handleTypeFieldChange}
-            disabled={submitting}
+            disabled={busy}
             readOnly={readOnly}
             idPrefix={`ticket-${ticket.id}`}
             errors={errors}
@@ -291,7 +429,7 @@ export function TicketSheet({ projectId, ticket, canWrite, canDelete, onClose, o
 
           {/* A closed ticket takes no new children (the API refuses them too). */}
           {onCreateChild && editable && isOpenStatus(ticket.status) && (
-            <ChildShortcuts ticket={ticket} disabled={submitting} onCreateChild={onCreateChild} />
+            <ChildShortcuts ticket={ticket} disabled={busy} onCreateChild={onCreateChild} />
           )}
         </DetailLayout>
 
