@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { AiMenu } from '@/components/ai/AiMenu/AiMenu'
+import { AiNotice } from '@/components/ai/AiNotice/AiNotice'
+import { AiProposals } from '@/components/ai/AiProposals/AiProposals'
 import { Badge } from '@/components/ui/Badge/Badge'
 import { DetailFooter } from '@/components/ui/DetailFooter/DetailFooter'
 import { DetailHeader } from '@/components/ui/DetailHeader/DetailHeader'
 import { DetailLayout } from '@/components/ui/DetailLayout/DetailLayout'
 import { Modal } from '@/components/ui/Modal/Modal'
 import { toast } from '@/components/ui/Toast/toast'
+import { useAi } from '@/hooks/useAi'
 import { cn } from '@/lib/cn'
 import { ACCENT_COLORS, EPIC_STATUS_OPTIONS, findOption } from '@/lib/options'
 import { errorMessage } from '@/lib/errors'
@@ -28,21 +32,27 @@ import { toDetailValues } from './EpicDetailModal.helpers'
  * is nothing to save or delete (AUTH-1). `openTicketsHref` is the Backlog filtered to this
  * epic's open tickets, for the "why can't I close it" link.
  *
+ * `canWrite` is tickets.write: with it, and the epic open, the "IA" button proposes stories for
+ * the epic (INT-1). They go to the backlog, inside this epic.
+ *
  * It does not list the epic's tickets: the expanded row already does, and opening a ticket
  * from in here would stack two modal sheets, and one Escape would close both.
  *
  * This file keeps the state and the saving; the two columns are EpicSideFields and
  * EpicMainFields, which only draw what they get.
  */
-export function EpicDetailModal({ projectId, epicId, tickets, members, canManage, openTicketsHref, onClose }) {
+export function EpicDetailModal({ projectId, epicId, tickets, members, canManage, canWrite, openTicketsHref, onClose }) {
   const { data: epic, isPlaceholderData } = useEpic(projectId, epicId)
   const updateEpic = useUpdateEpic(projectId)
   const deleteEpic = useDeleteEpic(projectId)
+  const ai = useAi(projectId)
 
   const [edits, setEdits] = useState({})
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [footerMode, setFooterMode] = useState('edit')
+  /* The story titles the AI proposed, waiting to be chosen. */
+  const [proposals, setProposals] = useState([])
   const formRef = useRef(null)
 
   /* The footer's first button is "Cancelar" in every mode. When the delete question appears the
@@ -150,6 +160,36 @@ export function EpicDetailModal({ projectId, epicId, tickets, members, canManage
     }
   }
 
+  /* The AI proposes stories from the epic's name and description, without repeating the ones it
+     already has. The description arrives a moment after the sheet opens, hence the lock. */
+  async function handleProposeStories() {
+    const result = await ai.askList({
+      kind: 'storiesFromEpic',
+      title: values.name,
+      description: values.description,
+      existing: tickets.filter((t) => t.type === 'userStory').map((t) => t.title),
+    })
+    if (!result) return
+    if (result.items.length === 0) {
+      ai.showEmpty()
+      return
+    }
+    setProposals(result.items)
+  }
+
+  function handleStoriesCreated(count) {
+    setProposals([])
+    toast.success(count === 1 ? `Se creó 1 historia en ${epic.name}` : `Se crearon ${count} historias en ${epic.name}`)
+  }
+
+  const aiActions = [
+    {
+      label: 'Proponer historias',
+      reason: isPlaceholderData ? 'Esperá a que cargue la épica.' : null,
+      onSelect: handleProposeStories,
+    },
+  ]
+
   const ticketWord = epic.ticketCount === 1 ? 'su ticket' : `sus ${epic.ticketCount} tickets`
 
   return (
@@ -172,6 +212,7 @@ export function EpicDetailModal({ projectId, epicId, tickets, members, canManage
           badge={status && <Badge tone={status.tone}>{status.label}</Badge>}
           deleteLabel="Eliminar épica"
           disabled={submitting || isPlaceholderData}
+          actions={canWrite && !isClosed && <AiMenu disabled={ai.pending} actions={aiActions} />}
           onDelete={canManage ? () => setFooterMode('confirmDelete') : undefined}
           onClose={handleRequestClose}
         />
@@ -193,6 +234,19 @@ export function EpicDetailModal({ projectId, epicId, tickets, members, canManage
             />
           }
         >
+          <AiNotice ai={ai} />
+
+          {proposals.length > 0 && (
+            <AiProposals
+              key={proposals.join('|')}
+              projectId={projectId}
+              titles={proposals}
+              base={{ type: 'userStory', epicId: epic.id }}
+              onCreated={handleStoriesCreated}
+              onDiscard={() => setProposals([])}
+            />
+          )}
+
           <EpicMainFields
             epic={epic}
             values={values}

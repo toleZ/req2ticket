@@ -6,7 +6,7 @@ acá y lo mandes en un PR.
 
 | Archivo | Qué es |
 |---|---|
-| `req2ticket.postman_collection.json` | La colección: 147 requests en 12 carpetas, con tests en todas |
+| `req2ticket.postman_collection.json` | La colección: 152 requests en 13 carpetas, con tests en todas |
 | `req2ticket.local.postman_environment.json` | El environment `req2ticket - Local`: solo `baseUrl` |
 
 ## Importar
@@ -46,8 +46,9 @@ Las carpetas, en el orden en que corren:
 | 8. Tickets | Los cuatro tipos, la herencia de épica y sprint, la lista liviana, editar |
 | 9. Validaciones de tickets | Campos obligatorios por tipo, propiedades desconocidas, padres inválidos, tipo fijo |
 | 10. Estados y ciclo del sprint | PATCH de estado con workflow, hijos abiertos, iniciar y completar sprint, sprint completado congelado |
-| 11. Borrar y archivar | Borrados con permisos y en cascada, salir del proyecto, archivar y restaurar |
-| 12. Usuarios (SuperAdmin) | ABM de usuarios, nadie se borra a sí mismo, no queda un proyecto sin Admin |
+| 11. IA | Sugerencias de la IA: la feliz acepta 200 o 503 (sin clave, o con OpenRouter caído); pedidos inválidos y el Viewer sin permiso. Solo la primera gasta un pedido del cupo diario |
+| 12. Borrar y archivar | Borrados con permisos y en cascada, salir del proyecto, archivar y restaurar |
+| 13. Usuarios (SuperAdmin) | ABM de usuarios, nadie se borra a sí mismo, no queda un proyecto sin Admin |
 
 No hay subcarpetas a propósito: la API de Postman pierde la URL de un request de tercer nivel y
 pone las subcarpetas primero, lo que rompería el orden del Runner.

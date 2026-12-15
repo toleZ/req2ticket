@@ -22,8 +22,9 @@ export function get(path) {
   return send('GET', path)
 }
 
-export function post(path, payload) {
-  return send('POST', path, payload)
+/* `signal` is optional: the AI's requests pass one so "Cancelar" can stop them (lib/api/ai.js). */
+export function post(path, payload, signal) {
+  return send('POST', path, payload, signal)
 }
 
 export function put(path, payload) {
@@ -60,16 +61,19 @@ export class ApiError extends Error {
    helpers under it are the fiddly parts pulled out so send() stays readable. */
 
 /* Sends the request and returns the parsed body, or throws an ApiError. */
-async function send(method, path, payload) {
+async function send(method, path, payload, signal) {
   // Read once: the 401 check below needs to know whether we actually sent a token.
   const token = getToken()
 
   let response
 
   try {
-    response = await fetch(`${API_URL}${path}`, buildOptions(method, payload, token))
-  } catch {
-    // fetch only rejects when there was no response at all: API down, DNS, CORS.
+    response = await fetch(`${API_URL}${path}`, { ...buildOptions(method, payload, token), signal })
+  } catch (err) {
+    // Cancelled on purpose (AbortController): not a failure, the caller decides what to do.
+    if (err.name === 'AbortError') throw err
+
+    // Otherwise fetch only rejects when there was no response at all: API down, DNS, CORS.
     throw new ApiError('No se pudo conectar con el servidor. ¿Está levantada la API?', 0)
   }
 

@@ -1,3 +1,4 @@
+using Domain.Common;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,7 @@ namespace Web.Filters;
      ArgumentException            → 400  a business rule said no ("The epic still has open tickets.")
      UnauthorizedAccessException  → 403  allowed in general, but not this ("You can't delete your own account.")
      unique index violation       → 409  two requests raced past a check (e.g. starting two sprints)
+     AiUnavailableException       → 503  the AI could not answer (INT-1); the user keeps going by hand
 
    Anything else is a real bug and stays a 500. */
 public class ApiExceptionFilter : IExceptionFilter
@@ -36,6 +38,14 @@ public class ApiExceptionFilter : IExceptionFilter
             // at the same time. Never leak the index name: just say to try again.
             case DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } }:
                 context.Result = new ConflictObjectResult(new { message = "Someone else just made a conflicting change. Try again." });
+                context.ExceptionHandled = true;
+                break;
+
+            case AiUnavailableException exception:
+                context.Result = new ObjectResult(new { message = exception.Message })
+                {
+                    StatusCode = StatusCodes.Status503ServiceUnavailable
+                };
                 context.ExceptionHandled = true;
                 break;
         }
