@@ -22,12 +22,16 @@ import { IconButton } from '@/components/ui/IconButton/IconButton'
  *
  * Without `onDelete` there is no delete button (no permission: the action does not appear).
  * `onCopied(code)` is optional, for a toast after copying.
+ *
+ * `actions` goes between the delete button and Cerrar, always right next to Cerrar: the sheets
+ * put the AI's button there (AiMenu).
  */
 export function DetailHeader({
   leading,
   code,
   badge,
   deleteLabel,
+  actions,
   onDelete,
   onClose,
   onCopied,
@@ -88,6 +92,8 @@ export function DetailHeader({
           <Trash2 className="size-4" aria-hidden="true" />
         </IconButton>
       )}
+
+      {actions}
 
       <IconButton label="Cerrar" onClick={onClose}>
         <X className="size-4.5" aria-hidden="true" />

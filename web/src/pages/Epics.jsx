@@ -166,6 +166,7 @@ export function Epics() {
             tickets={tickets.filter((ticket) => ticket.epicId === detailEpicId)}
             members={members}
             canManage={canManage}
+            canWrite={can(PERMISSIONS.TICKETS_WRITE)}
             openTicketsHref={`${ticketsPath}?epic=${detailEpicId}&status=${OPEN_STATUSES}`}
             onClose={() => setDetailEpicId(null)}
           />
