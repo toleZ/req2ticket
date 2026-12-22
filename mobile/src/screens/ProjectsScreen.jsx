@@ -3,7 +3,6 @@ import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native
 
 import { apiGet } from '../api';
 import { useAuth } from '../AuthContext';
-import { ROLE_LABELS } from '../labels';
 import { shared } from '../styles';
 
 /* My projects (GET /api/projects). Tapping one opens its tickets, passing the project as route
@@ -55,7 +54,7 @@ export function ProjectsScreen({ navigation }) {
         >
           <Text style={shared.title}>{item.name}</Text>
           <Text style={shared.detail}>
-            {item.key} · {ROLE_LABELS[item.myRole] ?? 'SuperAdmin'}
+            {item.key} · {item.myRole?.name ?? 'SuperAdmin'}
           </Text>
         </Pressable>
       )}

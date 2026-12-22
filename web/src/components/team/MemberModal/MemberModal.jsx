@@ -15,11 +15,11 @@ import { FOOTER, FORM } from './MemberModal.styles'
  * "Agregar integrante" (PAGE-1): the email of someone already registered and their role in this
  * project. Mount it only while it is open (see Team.jsx), so every opening starts clean.
  *
- * `onSubmit({ email, role })` returns the request's promise: the sheet only closes once it
+ * `roles` are the ones you may hand out. `onSubmit({ email, roleId })` returns the request's promise: the sheet only closes once it
  * resolves (FIX-1). The API's "no such user" and "already a member" go under the email field,
  * where the problem is; anything else above the buttons.
  */
-export function MemberModal({ members, onClose, onSubmit }) {
+export function MemberModal({ members, roles, onClose, onSubmit }) {
   const [values, setValues] = useState(NEW_MEMBER)
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
@@ -46,12 +46,12 @@ export function MemberModal({ members, onClose, onSubmit }) {
       document.getElementById(FIELD_IDS.email)?.focus()
       return
     }
-    if (found.role) return
+    if (found.roleId) return
 
     setFormError('')
     setSubmitting(true)
     try {
-      await onSubmit({ email: values.email.trim().toLowerCase(), role: values.role })
+      await onSubmit({ email: values.email.trim().toLowerCase(), roleId: values.roleId })
       onClose()
     } catch (err) {
       const emailError = EMAIL_ERRORS[err?.message]
@@ -86,10 +86,11 @@ export function MemberModal({ members, onClose, onSubmit }) {
         </p>
 
         <RolePicker
-          value={values.role}
+          roles={roles}
+          value={values.roleId}
           disabled={submitting}
-          error={errors.role}
-          onChange={(role) => setField('role', role)}
+          error={errors.roleId}
+          onChange={(roleId) => setField('roleId', roleId)}
         />
 
         {formError && <FormError>{formError}</FormError>}

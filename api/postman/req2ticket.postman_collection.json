@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "96b60245-2e59-42fd-ad7d-4e12f2abe3aa",
     "name": "req2ticket API",
-    "description": "API de Req2Ticket (ASP.NET Core 10, api/src/Web).\n\nSe corre entera con el Runner, de arriba a abajo: crea su propio proyecto (con una clave al azar), lo recorre y al final lo borra, igual que a los usuarios que crea. La base queda como estaba. Necesita el seed demo (Seed:Demo = true).\n\nTokens. Todo pide JWT salvo login y registro. La auth de la colección es Bearer {{token}} (el Admin); las requests que actúan como otro usuario declaran su propio token: superToken, devToken, viewerToken, newUserToken. Los escriben los logins de la carpeta 1.\n\nUsuarios del seed: todos con la contraseña de seedPassword; el email es el rol (admin@, productowner@, scrummaster@, developer@, qa@, viewer@, superadmin@req2ticket.com).\n\nPermisos. Se deciden por proyecto, con la matriz de Domain/Common/ProjectPermissions.cs:\n- no sos miembro -> 404 \"Project not found.\" (no revela que existe)\n- sos miembro sin el permiso -> 403\n- proyecto archivado y es una escritura -> 400 \"Project is archived.\"\nEl SuperAdmin cuenta como Admin en todos los proyectos y además gestiona usuarios y borra proyectos.\n\nErrores: una regla de negocio responde { message } (400, 403, 409); una validación de campos responde ProblemDetails con errors por campo (\"bug.stepsToReproduce\"). Los mensajes del API están en inglés.\n\nValores:\n- ticket.type: userStory | task | bug | fix (no cambia después de creado)\n- ticket.status: todo | inProgress | inReview | testing | done | cancelled (solo por PATCH /status)\n- ticket.priority: low | medium | high | critical\n- epic.status: open | closed; epic.priority: low | medium | high | urgent\n- sprint.status: planned | active | completed\n- roles: viewer | qa | developer | scrumMaster | productOwner | admin",
+    "description": "API de Req2Ticket (ASP.NET Core 10, api/src/Web).\n\nSe corre entera con el Runner, de arriba a abajo: crea su propio proyecto (con una clave al azar), lo recorre y al final lo borra, igual que a los usuarios que crea. La base queda como estaba. Necesita el seed demo (Seed:Demo = true).\n\nTokens. Todo pide JWT salvo login y registro. La auth de la colección es Bearer {{token}} (el Admin); las requests que actúan como otro usuario declaran su propio token: superToken, devToken, viewerToken, newUserToken. Los escriben los logins de la carpeta 1.\n\nUsuarios del seed: todos con la contraseña de seedPassword; el email es el rol (admin@, productowner@, scrummaster@, developer@, qa@, viewer@, superadmin@req2ticket.com).\n\nPermisos. Se deciden por proyecto, con los permisos del rol de cada miembro (cada proyecto tiene sus roles: /api/projects/{pid}/roles):\n- no sos miembro -> 404 \"Project not found.\" (no revela que existe)\n- sos miembro sin el permiso -> 403\n- proyecto archivado y es una escritura -> 400 \"Project is archived.\"\nEl SuperAdmin cuenta como Admin en todos los proyectos y además gestiona usuarios y borra proyectos.\n\nErrores: una regla de negocio responde { message } (400, 403, 409); una validación de campos responde ProblemDetails con errors por campo (\"bug.stepsToReproduce\"). Los mensajes del API están en inglés.\n\nValores:\n- ticket.type: userStory | task | bug | fix (no cambia después de creado)\n- ticket.status: todo | inProgress | inReview | testing | done | cancelled (solo por PATCH /status)\n- ticket.priority: low | medium | high | critical\n- epic.status: open | closed; epic.priority: low | medium | high | urgent\n- sprint.status: planned | active | completed\n- role.permissions: tickets.write | tickets.delete | epics.manage | sprints.manage | workflow.edit | project.edit | project.archive | members.manage | roles.manage",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -695,7 +695,7 @@
       ]
     },
     {
-      "name": "2. Mi cuenta y roles",
+      "name": "2. Mi cuenta",
       "item": [
         {
           "name": "Quién soy -> 200",
@@ -1013,48 +1013,6 @@
               }
             }
           ]
-        },
-        {
-          "name": "Catálogo de roles -> 200",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/roles",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "roles"
-              ]
-            },
-            "description": "Lo que el front usa para explicar cada rol: sale de ProjectPermissions, no hay otra copia."
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 200', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "const body = pm.response.json();",
-                  "pm.test('son los seis roles, de menor a mayor', function () {",
-                  "  pm.expect(body.map(r => r.role)).to.eql(['viewer','qa','developer','scrumMaster','productOwner','admin']);",
-                  "});",
-                  "pm.test('el viewer no tiene permisos', function () {",
-                  "  pm.expect(body[0].permissions).to.eql([]);",
-                  "});",
-                  "pm.test('solo el admin gestiona miembros', function () {",
-                  "  pm.expect(body.filter(r => r.permissions.includes('members.manage')).map(r => r.role)).to.eql(['admin']);",
-                  "});"
-                ]
-              }
-            }
-          ]
         }
       ]
     },
@@ -1119,7 +1077,7 @@
                   "  pm.expect(body.key).to.eql(pm.collectionVariables.get('projectKey'));",
                   "});",
                   "pm.test('el creador es Admin', function () {",
-                  "  pm.expect(body.myRole).to.eql('admin');",
+                  "  pm.expect(body.myRole.name).to.eql('Admin');",
                   "});",
                   "pm.test('con todos los permisos de Admin', function () {",
                   "  pm.expect(body.myPermissions).to.include('members.manage');",
@@ -1260,9 +1218,11 @@
                   "  pm.expect(body.every(p => !p.isArchived)).to.be.true;",
                   "});",
                   "pm.test('trae los contadores', function () {",
-                  "  pm.expect(body[0]).to.have.property('memberCount');",
-                  "  pm.expect(body[0]).to.have.property('adminCount');",
-                  "});"
+                  "  const created = body.find(p => String(p.id) === pm.collectionVariables.get('projectId'));",
+                  "  pm.expect(created.memberCount).to.eql(1);",
+                  "  pm.expect(created.managerCount).to.eql(1);",
+                  "});",
+                  "pm.collectionVariables.set('r2tId', String(body.find(p => p.key === 'R2T').id));"
                 ]
               }
             }
@@ -1337,8 +1297,8 @@
                   "});",
                   "const body = pm.response.json();",
                   "pm.test('trae myRole y myPermissions', function () {",
-                  "  pm.expect(body.myRole).to.eql('admin');",
-                  "  pm.expect(body.myPermissions).to.have.lengthOf(8);",
+                  "  pm.expect(body.myRole.name).to.eql('Admin');",
+                  "  pm.expect(body.myPermissions).to.have.lengthOf(9);",
                   "});",
                   "pm.test('no es SuperAdmin', function () {",
                   "  pm.expect(body.isSuperAdmin).to.be.false;",
@@ -1588,8 +1548,110 @@
       ]
     },
     {
-      "name": "4. Miembros",
+      "name": "4. Miembros y roles",
       "item": [
+        {
+          "name": "Roles del proyecto -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles"
+              ]
+            },
+            "description": "Cada proyecto nace con su copia de los seis roles de DefaultRoles.cs. Van de más a menos permisos."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "const byName = name => body.find(r => r.name === name);",
+                  "pm.test('son los seis de la plantilla, de más a menos permisos', function () {",
+                  "  pm.expect(body.map(r => r.name)).to.eql(['Admin','Scrum Master','Product Owner','Developer','QA','Viewer']);",
+                  "});",
+                  "pm.test('nombres y descripciones en inglés', function () {",
+                  "  pm.expect(byName('Viewer').description).to.eql('Sees the whole project without changing anything.');",
+                  "  pm.expect(byName('Admin').description).to.eql(\"Can do everything: the work, the team, the roles and the project's data.\");",
+                  "});",
+                  "pm.test('el Viewer no tiene permisos ni color', function () {",
+                  "  pm.expect(byName('Viewer').permissions).to.eql([]);",
+                  "  pm.expect(byName('Viewer').color).to.be.null;",
+                  "});",
+                  "pm.test('cada rol conserva los permisos que tenía en la matriz', function () {",
+                  "  pm.expect(byName('QA').permissions).to.have.members(['tickets.write']);",
+                  "  pm.expect(byName('Developer').permissions).to.have.members(['tickets.write']);",
+                  "  pm.expect(byName('Scrum Master').permissions).to.have.members(['tickets.write','tickets.delete','sprints.manage','workflow.edit']);",
+                  "  pm.expect(byName('Product Owner').permissions).to.have.members(['tickets.write','tickets.delete','epics.manage']);",
+                  "});",
+                  "pm.test('solo el Admin gestiona miembros y roles', function () {",
+                  "  pm.expect(body.filter(r => r.permissions.includes('members.manage')).map(r => r.name)).to.eql(['Admin']);",
+                  "  pm.expect(body.filter(r => r.permissions.includes('roles.manage')).map(r => r.name)).to.eql(['Admin']);",
+                  "});",
+                  "pm.test('el creador es el único Admin', function () {",
+                  "  pm.expect(byName('Admin').memberCount).to.eql(1);",
+                  "});",
+                  "pm.collectionVariables.set('roleAdminId', String(byName('Admin').id));",
+                  "pm.collectionVariables.set('roleDevId', String(byName('Developer').id));",
+                  "pm.collectionVariables.set('roleQaId', String(byName('QA').id));",
+                  "pm.collectionVariables.set('roleViewerId', String(byName('Viewer').id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Roles de otro proyecto (R2T) -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{r2tId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{r2tId}}",
+                "roles"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const viewer = pm.response.json().find(r => r.name === 'Viewer');",
+                  "pm.test('sus roles son otros, aunque se llamen igual', function () {",
+                  "  pm.expect(String(viewer.id)).to.not.eql(pm.collectionVariables.get('roleViewerId'));",
+                  "});",
+                  "pm.collectionVariables.set('foreignRoleId', String(viewer.id));"
+                ]
+              }
+            }
+          ]
+        },
         {
           "name": "Listar miembros -> 200",
           "request": {
@@ -1650,7 +1712,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"developer@req2ticket.com\",\n  \"role\": \"developer\"\n}",
+              "raw": "{\n  \"email\": \"developer@req2ticket.com\",\n  \"roleId\": {{roleDevId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1673,7 +1735,7 @@
                   "  pm.expect(String(body.userId)).to.eql(pm.collectionVariables.get('devId'));",
                   "});",
                   "pm.test('con su rol', function () {",
-                  "  pm.expect(body.role).to.eql('developer');",
+                  "  pm.expect(body.role).to.eql({ id: Number(pm.collectionVariables.get('roleDevId')), name: 'Developer', color: 'blue' });",
                   "});"
                 ]
               }
@@ -1704,7 +1766,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"viewer@req2ticket.com\",\n  \"role\": \"viewer\"\n}",
+              "raw": "{\n  \"email\": \"viewer@req2ticket.com\",\n  \"roleId\": {{roleViewerId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1751,7 +1813,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"developer@req2ticket.com\",\n  \"role\": \"qa\"\n}",
+              "raw": "{\n  \"email\": \"developer@req2ticket.com\",\n  \"roleId\": {{roleQaId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1801,7 +1863,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"nadie@req2ticket.com\",\n  \"role\": \"qa\"\n}",
+              "raw": "{\n  \"email\": \"nadie@req2ticket.com\",\n  \"roleId\": {{roleQaId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1851,7 +1913,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"qa@req2ticket.com\",\n  \"role\": \"boss\"\n}",
+              "raw": "{\n  \"email\": \"qa@req2ticket.com\",\n  \"roleId\": 999999\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1868,6 +1930,109 @@
                 "exec": [
                   "pm.test('status 400', function () {",
                   "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('el mensaje dice: The role doesn\\'t exist in this project.', function () {",
+                  "  pm.expect(pm.response.json().message).to.include('The role doesn\\'t exist in this project.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rol de otro proyecto -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "members"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"qa@req2ticket.com\",\n  \"roleId\": {{foreignRoleId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('el mensaje dice: The role doesn\\'t exist in this project.', function () {",
+                  "  pm.expect(pm.response.json().message).to.include('The role doesn\\'t exist in this project.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sin rol -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "members"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"qa@req2ticket.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('el error es del campo roleId', function () {",
+                  "  pm.expect(pm.response.json().errors).to.have.property('roleId');",
                   "});"
                 ]
               }
@@ -1899,7 +2064,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"role\": \"qa\"\n}",
+              "raw": "{\n  \"roleId\": {{roleQaId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1918,7 +2083,7 @@
                   "  pm.response.to.have.status(200);",
                   "});",
                   "pm.test('queda QA', function () {",
-                  "  pm.expect(pm.response.json().role).to.eql('qa');",
+                  "  pm.expect(pm.response.json().role.name).to.eql('QA');",
                   "});"
                 ]
               }
@@ -1950,7 +2115,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"role\": \"developer\"\n}",
+              "raw": "{\n  \"roleId\": {{roleDevId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2011,8 +2176,8 @@
                   "  pm.response.to.have.status(200);",
                   "});",
                   "const body = pm.response.json();",
-                  "pm.test('es viewer', function () {",
-                  "  pm.expect(body.myRole).to.eql('viewer');",
+                  "pm.test('es Viewer', function () {",
+                  "  pm.expect(body.myRole.name).to.eql('Viewer');",
                   "});",
                   "pm.test('sin ningún permiso', function () {",
                   "  pm.expect(body.myPermissions).to.eql([]);",
@@ -2056,7 +2221,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"qa@req2ticket.com\",\n  \"role\": \"qa\"\n}",
+              "raw": "{\n  \"email\": \"qa@req2ticket.com\",\n  \"roleId\": {{roleQaId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2107,7 +2272,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"role\": \"developer\"\n}",
+              "raw": "{\n  \"roleId\": {{roleDevId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2125,8 +2290,8 @@
                   "pm.test('status 400', function () {",
                   "  pm.response.to.have.status(400);",
                   "});",
-                  "pm.test('el mensaje dice: A project needs at least one Admin.', function () {",
-                  "  pm.expect(pm.response.json().message).to.include('A project needs at least one Admin.');",
+                  "pm.test('el mensaje dice: A project needs at least one member who can manage members and roles.', function () {",
+                  "  pm.expect(pm.response.json().message).to.include('A project needs at least one member who can manage members and roles.');",
                   "});"
                 ]
               }
@@ -2162,8 +2327,1080 @@
                   "pm.test('status 400', function () {",
                   "  pm.response.to.have.status(400);",
                   "});",
-                  "pm.test('el mensaje dice: A project needs at least one Admin.', function () {",
-                  "  pm.expect(pm.response.json().message).to.include('A project needs at least one Admin.');",
+                  "pm.test('el mensaje dice: A project needs at least one member who can manage members and roles.', function () {",
+                  "  pm.expect(pm.response.json().message).to.include('A project needs at least one member who can manage members and roles.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear el rol Líder -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \" Líder \",\n  \"description\": \"Trabaja tickets y suma gente.\",\n  \"color\": \"green\",\n  \"permissions\": [\"tickets.write\", \"members.manage\", \"tickets.write\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Pide roles.manage. El nombre se guarda sin espacios a los costados y un permiso repetido cuenta una vez."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('queda como se pidió, sin repetidos ni espacios', function () {",
+                  "  pm.expect(body.name).to.eql('Líder');",
+                  "  pm.expect(body.description).to.eql('Trabaja tickets y suma gente.');",
+                  "  pm.expect(body.color).to.eql('green');",
+                  "  pm.expect(body.permissions).to.have.lengthOf(2);",
+                  "  pm.expect(body.permissions).to.have.members(['tickets.write','members.manage']);",
+                  "  pm.expect(body.memberCount).to.eql(0);",
+                  "});",
+                  "pm.collectionVariables.set('roleLeadId', String(body.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nombre de rol repetido -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"LÍDER\",\n  \"permissions\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('el mensaje dice: A role with that name already exists in this project.', function () {",
+                  "  pm.expect(pm.response.json().message).to.include('A role with that name already exists in this project.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Un rol no lleva permisos de plataforma -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Dueño de todo\",\n  \"permissions\": [\"users.manage\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('el mensaje dice: Platform permissions can\\'t be part of a project role.', function () {",
+                  "  pm.expect(pm.response.json().message).to.include('Platform permissions can\\'t be part of a project role.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Un rol sin la lista de permisos -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Incompleto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Vacía es válida (un rol de solo lectura), ausente no."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('el error es del campo permissions', function () {",
+                  "  pm.expect(pm.response.json().errors).to.have.property('permissions');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Un Developer no crea roles -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{devToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mi rol\",\n  \"permissions\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "El Developer pasa a Líder -> 200",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members/{{devId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "members",
+                "{{devId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleId\": {{roleLeadId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('queda Líder', function () {",
+                  "  pm.expect(pm.response.json().role.name).to.eql('Líder');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "El Líder suma a alguien con un rol menor -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "members"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{devToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"qa@req2ticket.com\",\n  \"roleId\": {{roleViewerId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set('qaId', String(pm.response.json().userId));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "El Líder no se hace Admin -> 403",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members/{{devId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "members",
+                "{{devId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{devToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleId\": {{roleAdminId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Sin roles.manage solo se manejan roles cuyos permisos uno ya tiene. Si no, members.manage alcanzaría para hacerse Admin."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('el mensaje dice: You can\\'t manage a role with permissions you don\\'t have.', function () {",
+                  "  pm.expect(pm.response.json().message).to.include('You can\\'t manage a role with permissions you don\\'t have.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "El Líder no agrega un Admin -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "members"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{devToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"scrummaster@req2ticket.com\",\n  \"roleId\": {{roleAdminId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "El Líder no saca al Admin -> 403",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members/{{adminId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "members",
+                "{{adminId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{devToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "El Líder saca a quien sumó -> 204",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members/{{qaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "members",
+                "{{qaId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{devToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar el rol Líder -> 200",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles/{{roleLeadId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles",
+                "{{roleLeadId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Líder\",\n  \"color\": null,\n  \"permissions\": [\"tickets.write\", \"sprints.manage\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Reemplaza el rol entero. Conserva su nombre, así que no choca consigo mismo."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('cambió members.manage por sprints.manage', function () {",
+                  "  pm.expect(body.permissions).to.have.lengthOf(2);",
+                  "  pm.expect(body.permissions).to.have.members(['tickets.write','sprints.manage']);",
+                  "});",
+                  "pm.test('sin color ni descripción', function () {",
+                  "  pm.expect(body.color).to.be.null;",
+                  "  pm.expect(body.description).to.be.null;",
+                  "});",
+                  "pm.test('sigue teniendo un miembro', function () {",
+                  "  pm.expect(body.memberCount).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "El Líder ya no suma gente -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "members"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{devToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"qa@req2ticket.com\",\n  \"roleId\": {{roleViewerId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Los permisos se leen de la base en cada pedido: el cambio vale desde el siguiente, con el mismo token."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "El único rol que gestiona no lo pierde -> 400",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles/{{roleAdminId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles",
+                "{{roleAdminId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Jefe\",\n  \"permissions\": [\"members.manage\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('el mensaje dice: A project needs at least one member who can manage members and roles.', function () {",
+                  "  pm.expect(pm.response.json().message).to.include('A project needs at least one member who can manage members and roles.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Borrar el rol Admin -> 400",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles/{{roleAdminId}}?replacementId={{roleViewerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles",
+                "{{roleAdminId}}"
+              ],
+              "query": [
+                {
+                  "key": "replacementId",
+                  "value": "{{roleViewerId}}"
+                }
+              ]
+            },
+            "description": "Se podría borrar si su gente pasara a otro rol que también gestione."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('el mensaje dice: A project needs at least one member who can manage members and roles.', function () {",
+                  "  pm.expect(pm.response.json().message).to.include('A project needs at least one member who can manage members and roles.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ninguno de los dos cambió nada -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const admin = pm.response.json().find(r => String(r.id) === pm.collectionVariables.get('roleAdminId'));",
+                  "pm.test('el Admin conserva nombre, permisos y miembro', function () {",
+                  "  pm.expect(admin.name).to.eql('Admin');",
+                  "  pm.expect(admin.permissions).to.have.lengthOf(9);",
+                  "  pm.expect(admin.memberCount).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Borrar un rol con gente, sin reemplazo -> 400",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles/{{roleLeadId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles",
+                "{{roleLeadId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('el mensaje dice: Choose a role for its members before deleting it.', function () {",
+                  "  pm.expect(pm.response.json().message).to.include('Choose a role for its members before deleting it.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Un rol no se reemplaza por sí mismo -> 400",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles/{{roleLeadId}}?replacementId={{roleLeadId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles",
+                "{{roleLeadId}}"
+              ],
+              "query": [
+                {
+                  "key": "replacementId",
+                  "value": "{{roleLeadId}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('el mensaje dice: The replacement has to be another role.', function () {",
+                  "  pm.expect(pm.response.json().message).to.include('The replacement has to be another role.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "El reemplazo es de otro proyecto -> 400",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles/{{roleLeadId}}?replacementId={{foreignRoleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles",
+                "{{roleLeadId}}"
+              ],
+              "query": [
+                {
+                  "key": "replacementId",
+                  "value": "{{foreignRoleId}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('el mensaje dice: The role doesn\\'t exist in this project.', function () {",
+                  "  pm.expect(pm.response.json().message).to.include('The role doesn\\'t exist in this project.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Borrar el rol Líder con reemplazo -> 204",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles/{{roleLeadId}}?replacementId={{roleDevId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles",
+                "{{roleLeadId}}"
+              ],
+              "query": [
+                {
+                  "key": "replacementId",
+                  "value": "{{roleDevId}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quien era Líder quedó Developer -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "members"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const roleOf = id => pm.response.json().find(m => String(m.userId) === pm.collectionVariables.get(id)).role.name;",
+                  "pm.test('el Developer volvió y el resto sigue igual', function () {",
+                  "  pm.expect(pm.response.json()).to.have.lengthOf(3);",
+                  "  pm.expect(roleOf('devId')).to.eql('Developer');",
+                  "  pm.expect(roleOf('adminId')).to.eql('Admin');",
+                  "  pm.expect(roleOf('viewerId')).to.eql('Viewer');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Borrar un rol que ya no existe -> 404",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles/{{roleLeadId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles",
+                "{{roleLeadId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', function () {",
+                  "  pm.response.to.have.status(404);",
                   "});"
                 ]
               }
@@ -6502,6 +7739,57 @@
           ]
         },
         {
+          "name": "Editar un rol en un proyecto archivado -> 400",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/roles/{{roleDevId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}",
+                "roles",
+                "{{roleDevId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Developer\",\n  \"permissions\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('el mensaje dice: Project is archived.', function () {",
+                  "  pm.expect(pm.response.json().message).to.include('Project is archived.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Restaurar el proyecto -> 200",
           "request": {
             "method": "POST",
@@ -7253,7 +8541,7 @@
                 }
               ]
             },
-            "description": "Un proyecto no puede quedar sin Admin. El mensaje nombra los proyectos."
+            "description": "Un proyecto no puede quedar sin nadie que lo gestione. El mensaje nombra los proyectos."
           },
           "response": [],
           "event": [
@@ -7265,8 +8553,8 @@
                   "pm.test('status 400', function () {",
                   "  pm.response.to.have.status(400);",
                   "});",
-                  "pm.test('el mensaje dice: is the only Admin of', function () {",
-                  "  pm.expect(pm.response.json().message).to.include('is the only Admin of');",
+                  "pm.test('el mensaje dice: is the only one who can manage', function () {",
+                  "  pm.expect(pm.response.json().message).to.include('is the only one who can manage');",
                   "});"
                 ]
               }
@@ -7438,6 +8726,46 @@
     },
     {
       "key": "adminId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "r2tId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "qaId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleAdminId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleDevId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleQaId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleViewerId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleLeadId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "foreignRoleId",
       "value": "",
       "type": "string"
     },

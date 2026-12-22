@@ -32,6 +32,10 @@ public enum Permission
     [JsonStringEnumMemberName("members.manage")]
     MembersManage,
 
+    // Whoever has it can give their own role any other permission, so it is as good as all of them.
+    [JsonStringEnumMemberName("roles.manage")]
+    RolesManage,
+
     // Platform permissions: only a SuperAdmin has them, in every project.
     [JsonStringEnumMemberName("users.manage")]
     UsersManage,
@@ -40,48 +44,31 @@ public enum Permission
     ProjectsDelete
 }
 
-/* The permission matrix (DEC-2), in one file and nowhere else. A service that checks
-   `role == ProjectRole.Admin` on its own is a bug: add a permission here instead.
+/* From the permissions of someone's role to what they may actually do. Which permissions a role has
+   lives in the database, per project (ProjectRole). A service that asks for a role by its name is a
+   bug: ask for a permission instead.
 
    Being a member is enough to read everything in the project, so reading has no permission. */
 public static class ProjectPermissions
 {
-    private static readonly Dictionary<Permission, ProjectRole[]> Matrix = new()
-    {
-        [Permission.TicketsWrite] =
-            [ProjectRole.Qa, ProjectRole.Developer, ProjectRole.ScrumMaster, ProjectRole.ProductOwner, ProjectRole.Admin],
-        [Permission.TicketsDelete] = [ProjectRole.ScrumMaster, ProjectRole.ProductOwner, ProjectRole.Admin],
-        [Permission.EpicsManage] = [ProjectRole.ProductOwner, ProjectRole.Admin],
-        [Permission.SprintsManage] = [ProjectRole.ScrumMaster, ProjectRole.Admin],
-        [Permission.WorkflowEdit] = [ProjectRole.ScrumMaster, ProjectRole.Admin],
-        [Permission.ProjectEdit] = [ProjectRole.Admin],
-        [Permission.ProjectArchive] = [ProjectRole.Admin],
-        [Permission.MembersManage] = [ProjectRole.Admin]
-    };
-
-    private static readonly Permission[] PlatformOnly = [Permission.UsersManage, Permission.ProjectsDelete];
+    // No project role can include these (RoleService refuses them).
+    public static readonly IReadOnlySet<Permission> PlatformOnly =
+        new HashSet<Permission> { Permission.UsersManage, Permission.ProjectsDelete };
 
     // What still works in an archived project: restoring it, and a SuperAdmin deleting it. Every
     // other write is refused with "Project is archived." Reading is never affected.
     public static readonly IReadOnlySet<Permission> AllowedWhileArchived =
         new HashSet<Permission> { Permission.ProjectArchive, Permission.ProjectsDelete };
 
-    /* The permissions someone actually has in a project right now. A SuperAdmin counts as Admin
-       in every project, member or not, plus the platform permissions. In an archived project only
-       AllowedWhileArchived survives — so the front end gets read-only for free from this list. */
-    public static IReadOnlyList<Permission> For(ProjectRole? role, PlatformRole platformRole, bool isArchived)
+    /* The permissions someone actually has in a project right now. A SuperAdmin has all of them in
+       every project, member or not. In an archived project only AllowedWhileArchived survives — so
+       the front end gets read-only for free from this list. */
+    public static IReadOnlyList<Permission> For(
+        IReadOnlyCollection<Permission> rolePermissions, PlatformRole platformRole, bool isArchived)
     {
-        bool isSuperAdmin = platformRole == PlatformRole.SuperAdmin;
-        ProjectRole? effectiveRole = isSuperAdmin ? ProjectRole.Admin : role;
-
-        IEnumerable<Permission> granted = effectiveRole is null
-            ? []
-            : Matrix.Where(entry => entry.Value.Contains(effectiveRole.Value)).Select(entry => entry.Key);
-
-        if (isSuperAdmin)
-        {
-            granted = granted.Concat(PlatformOnly);
-        }
+        IEnumerable<Permission> granted = platformRole == PlatformRole.SuperAdmin
+            ? Enum.GetValues<Permission>()
+            : rolePermissions;
 
         if (isArchived)
         {
@@ -91,16 +78,7 @@ public static class ProjectPermissions
         return granted.ToList();
     }
 
-    public static bool Has(ProjectRole? role, PlatformRole platformRole, Permission permission) =>
-        For(role, platformRole, isArchived: false).Contains(permission);
-
-    // The catalog behind GET /api/roles, least to most privilege. The front end explains each
-    // role from this, so it never keeps its own copy of the matrix.
-    public static IReadOnlyList<(ProjectRole Role, IReadOnlyList<Permission> Permissions)> RoleCatalog() =>
-        Enum.GetValues<ProjectRole>()
-            .Select(role => (role, (IReadOnlyList<Permission>)Matrix
-                .Where(entry => entry.Value.Contains(role))
-                .Select(entry => entry.Key)
-                .ToList()))
-            .ToList();
+    public static bool Has(
+        IReadOnlyCollection<Permission> rolePermissions, PlatformRole platformRole, Permission permission) =>
+        For(rolePermissions, platformRole, isArchived: false).Contains(permission);
 }

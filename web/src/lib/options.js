@@ -131,32 +131,11 @@ export const SPRINT_STATUS_OPTIONS = [
 
 /* ---- Roles ---- */
 
-/* The roles INSIDE A PROJECT (ProjectRole in the API), from least to most privilege. The same
-   person can be Admin in one project and Lector in another. What each role may do is not
-   written here: it comes from the API (GET /api/roles, and myPermissions of the project), so
-   `description` is only the one-line summary the role picker shows.
+/* The roles inside a project are not here: each project has its own, and they come from the API
+   (useRoles). lib/roles.js turns one into an option for a picker.
 
-   A role's colour is only an identity, to tell one from another down the Equipo list: it does
-   not say anything about status or urgency, which is why it may reuse their accents. */
-export const ROLE_OPTIONS = [
-  { value: 'viewer', label: 'Lector', tone: 'neutral', dotClass: 'bg-gray', description: 'Ve todo el proyecto, sin cambiar nada.' },
-  { value: 'qa', label: 'QA', tone: 'teal', dotClass: 'bg-teal', description: 'Crea, prueba y actualiza tickets.' },
-  { value: 'developer', label: 'Developer', tone: 'blue', dotClass: 'bg-blue', description: 'Crea y trabaja tickets.' },
-  { value: 'scrumMaster', label: 'Scrum Master', tone: 'indigo', dotClass: 'bg-indigo', description: 'Gestiona sprints y el workflow, crea y borra tickets.' },
-  { value: 'productOwner', label: 'Product Owner', tone: 'purple', dotClass: 'bg-purple', description: 'Define épicas y prioridades, crea y borra tickets.' },
-  { value: 'admin', label: 'Admin', tone: 'orange', dotClass: 'bg-orange', description: 'Todo lo anterior, más el equipo y los datos del proyecto.' },
-]
-
-/* The same labels keyed by value, for the places that only need the name (the sidebar card).
-   `superAdmin` is not a project role: it is what a SuperAdmin sees in a project they are not a
-   member of, where they act as Admin anyway. */
-export const ROLE_LABELS = {
-  ...Object.fromEntries(ROLE_OPTIONS.map((option) => [option.value, option.label])),
-  superAdmin: 'SuperAdmin',
-}
-
-/* What each permission means, for "¿Qué puede hacer cada rol?" and the role chip. The keys are
-   the API's permission names (see lib/permissions.js). */
+   What each permission means, for "¿Qué puede hacer cada rol?" and the role form. The keys are the
+   API's permission names (see lib/permissions.js). */
 export const PERMISSION_LABELS = {
   'tickets.write': 'Crear y editar tickets, cambiar su estado y asignarlos',
   'tickets.delete': 'Borrar tickets',
@@ -166,9 +145,10 @@ export const PERMISSION_LABELS = {
   'project.edit': 'Editar los datos del proyecto',
   'project.archive': 'Archivar y restaurar el proyecto',
   'members.manage': 'Agregar, quitar y cambiar el rol de integrantes',
+  'roles.manage': 'Crear, editar y borrar roles',
 }
 
-/* The platform role of a user. Only SuperAdmin means anything: it is Admin in every project. */
+/* The platform role of a user. Only SuperAdmin means anything: it may do everything in every project. */
 export const PLATFORM_SUPER_ADMIN = 'superAdmin'
 
 /* The platform role, apart from the project roles: a SuperAdmin manages users and projects. */

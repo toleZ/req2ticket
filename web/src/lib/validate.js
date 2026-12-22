@@ -114,7 +114,27 @@ export function validateMemberForm(values, takenEmails) {
     errors.email = 'Ya es miembro de este proyecto'
   }
 
-  if (!values.role) errors.role = 'Elegí un rol'
+  if (!values.roleId) errors.roleId = 'Elegí un rol'
+
+  return errors
+}
+
+/* A role of the project. `takenNames` are the other roles' names, in lower case. */
+export function validateRoleForm(values, takenNames) {
+  const errors = {}
+  const name = values.name.trim()
+
+  if (!name) {
+    errors.name = 'Ingresá un nombre para el rol'
+  } else if (name.length < 2 || name.length > 40) {
+    errors.name = 'El nombre tiene que tener entre 2 y 40 caracteres'
+  } else if (takenNames.includes(name.toLowerCase())) {
+    errors.name = 'Ya hay un rol con ese nombre en el proyecto'
+  }
+
+  if (values.description.length > 200) {
+    errors.description = 'La descripción no puede pasar los 200 caracteres'
+  }
 
   return errors
 }

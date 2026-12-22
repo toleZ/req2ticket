@@ -18,5 +18,6 @@ export const PERMISSIONS = {
   PROJECT_EDIT: 'project.edit',
   PROJECT_ARCHIVE: 'project.archive',
   MEMBERS_MANAGE: 'members.manage',
+  ROLES_MANAGE: 'roles.manage',
   PROJECTS_DELETE: 'projects.delete',
 }

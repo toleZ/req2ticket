@@ -13,7 +13,7 @@ import { invalidateAfterProjectChange } from './invalidate'
 import { keys } from './keys'
 
 /* My projects (every one, for a SuperAdmin), archived ones included: an archived project still
-   opens, read only, so its Admin can restore it. The selector hides them (`isArchived`). */
+   opens, read only, so whoever may can restore it. The selector hides them (`isArchived`). */
 export function useProjects() {
   return useQuery({ queryKey: keys.projects, queryFn: () => getProjects({ includeArchived: true }) })
 }

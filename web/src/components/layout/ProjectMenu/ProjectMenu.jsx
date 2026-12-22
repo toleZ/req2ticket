@@ -13,7 +13,6 @@ import { Link } from 'react-router-dom'
 
 import { cn } from '@/lib/cn'
 import { SETTINGS_ITEM, projectPath } from '@/lib/navItems'
-import { ROLE_LABELS } from '@/lib/options'
 import {
   ARCHIVED_TOGGLE,
   CHECK,
@@ -50,7 +49,6 @@ export function ProjectMenu({
     projects.find((project) => project.id === currentProjectId) ??
     projects.find((project) => !project.isArchived) ??
     projects[0]
-  const role = ROLE_LABELS[current.role]
 
   // The open project is always in the main list, archived or not: it is where you are.
   const listed = projects.filter((project) => !project.isArchived || project.id === current.id)
@@ -101,7 +99,7 @@ export function ProjectMenu({
         </span>
         <span className={cn(TRIGGER_TEXT, isCollapsed && 'opacity-0')}>
           <span className={NAME}>{current.name}</span>
-          {role && <span className={ROLE}>{role}</span>}
+          <span className={ROLE}>{current.role}</span>
         </span>
         <ChevronsUpDown className={cn(CHEVRON, isCollapsed && 'opacity-0')} aria-hidden="true" />
       </button>
@@ -166,8 +164,6 @@ export function ProjectMenu({
 
 /* One project of the list: its Key on a tile, its name, your role (or "Archivado"). */
 function ProjectItem({ project, isCurrent, onSelect }) {
-  const role = ROLE_LABELS[project.role]
-
   return (
     <button type="button" onClick={() => onSelect(project)} className={ITEM}>
       <span className={ITEM_TILE} aria-hidden="true">
@@ -175,9 +171,7 @@ function ProjectItem({ project, isCurrent, onSelect }) {
       </span>
       <span className={ITEM_TEXT}>
         <span className={NAME}>{project.name}</span>
-        {(project.isArchived || role) && (
-          <span className={ROLE}>{project.isArchived ? `Archivado${role ? ` · ${role}` : ''}` : role}</span>
-        )}
+        <span className={ROLE}>{project.isArchived ? `Archivado · ${project.role}` : project.role}</span>
       </span>
       {isCurrent && <Check className={CHECK} aria-hidden="true" />}
     </button>

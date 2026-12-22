@@ -1,7 +1,7 @@
-/* A new member starts as a developer: the role most of a team holds. */
+/* No role chosen: each project has its own, so there is no usual one to start from. */
 export const NEW_MEMBER = {
   email: '',
-  role: 'developer',
+  roleId: '',
 }
 
 /* Where the focus goes when submit finds an error, keyed like validateMemberForm's result. */

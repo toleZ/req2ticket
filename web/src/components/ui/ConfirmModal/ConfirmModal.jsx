@@ -25,6 +25,9 @@ import { errorMessage } from '@/lib/errors'
  * `confirmText`: for the worst cases (deleting a project). The button stays off until the
  * person types that exact text, usually the project's Key.
  *
+ * `confirmDisabled`: the button stays off while something in the children is missing (the role
+ * that replaces the one being deleted).
+ *
  * The focus starts on Cancelar, or on the text box when there is one: an Enter pressed in a
  * hurry never confirms.
  */
@@ -35,6 +38,7 @@ export function ConfirmModal({
   pendingLabel,
   confirmVariant = 'danger',
   confirmText,
+  confirmDisabled = false,
   onClose,
   onConfirm,
   children,
@@ -109,7 +113,7 @@ export function ConfirmModal({
           <Button variant="ghost" onClick={handleClose} disabled={submitting}>
             Cancelar
           </Button>
-          <Button variant={confirmVariant} onClick={handleConfirm} disabled={submitting || !matches}>
+          <Button variant={confirmVariant} onClick={handleConfirm} disabled={submitting || !matches || confirmDisabled}>
             {submitting ? pendingLabel : confirmLabel}
           </Button>
         </div>

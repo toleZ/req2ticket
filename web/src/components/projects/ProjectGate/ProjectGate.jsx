@@ -49,7 +49,7 @@ export function ProjectGate() {
       <EmptyState
         icon={FolderX}
         title="Este proyecto no existe o no tenés acceso"
-        description="Pedile a un Admin del proyecto que te agregue, o volvé a tus proyectos."
+        description="Pedile a alguien que gestione su equipo que te agregue, o volvé a tus proyectos."
         action={
           <Link to="/" className={`${BASE} ${SIZE_CLASSES.md} ${VARIANT_CLASSES.primary}`}>
             Ir a mis proyectos

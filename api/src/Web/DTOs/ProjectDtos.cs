@@ -45,9 +45,9 @@ public record ProjectListResponse(
     bool IsArchived,
     DateTimeOffset? ArchivedAt,
     DateTimeOffset CreatedAt,
-    ProjectRole? MyRole,
+    RoleRef? MyRole,
     int MemberCount,
-    int AdminCount)
+    int ManagerCount)
 {
     public static ProjectListResponse FromReadModel(ProjectListItem project) => new(
         project.Id,
@@ -59,11 +59,11 @@ public record ProjectListResponse(
         project.CreatedAt,
         project.MyRole,
         project.MemberCount,
-        project.AdminCount);
+        project.ManagerCount);
 }
 
 /* The project opened, with what the caller may do in it. MyPermissions is what the front end asks
-   with can(...): it is already effective — SuperAdmin counted as Admin, and an archived project
+   with can(...): it is already effective — a SuperAdmin has them all, and an archived project is
    reduced to restoring it — so the screens never apply role rules of their own. */
 public record ProjectResponse(
     int Id,
@@ -73,7 +73,7 @@ public record ProjectResponse(
     bool IsArchived,
     DateTimeOffset? ArchivedAt,
     DateTimeOffset CreatedAt,
-    ProjectRole? MyRole,
+    RoleRef? MyRole,
     bool IsSuperAdmin,
     IReadOnlyList<Permission> MyPermissions)
 {
@@ -97,21 +97,30 @@ public record MemberAddRequest
     public string Email { get; init; } = string.Empty;
 
     [Required(ErrorMessage = "Role is required.")]
-    [JsonConverter(typeof(StringOnlyEnumConverter<ProjectRole>))]
-    [EnumDataType(typeof(ProjectRole), ErrorMessage = "Role is not valid.")]
-    public ProjectRole? Role { get; init; }
+    public int? RoleId { get; init; }
 }
 
 public record MemberRoleRequest
 {
     [Required(ErrorMessage = "Role is required.")]
-    [JsonConverter(typeof(StringOnlyEnumConverter<ProjectRole>))]
-    [EnumDataType(typeof(ProjectRole), ErrorMessage = "Role is not valid.")]
-    public ProjectRole? Role { get; init; }
+    public int? RoleId { get; init; }
 }
 
-// The catalog of roles, least to most privilege, for the screens that explain them.
-public record RoleResponse(ProjectRole Role, IReadOnlyList<Permission> Permissions);
+public record RoleRequest
+{
+    [Required(ErrorMessage = "Name is required.")]
+    [StringLength(40, MinimumLength = 2, ErrorMessage = "Name must be between 2 and 40 characters.")]
+    public string Name { get; init; } = string.Empty;
+
+    [StringLength(200, ErrorMessage = "Description can't be longer than 200 characters.")]
+    public string? Description { get; init; }
+
+    public EpicAccentColor? Color { get; init; }
+
+    // Empty is a read-only role. Nullable so that leaving it out is an error, not an empty list.
+    [Required(ErrorMessage = "Permissions are required.")]
+    public List<Permission>? Permissions { get; init; }
+}
 
 public record WorkflowRequest
 {

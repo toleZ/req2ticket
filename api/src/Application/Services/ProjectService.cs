@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Domain.Common;
 using Domain.Entities;
 using Domain.Interfaces;
 using Domain.ReadModels;
@@ -33,9 +34,9 @@ public partial class ProjectService
     public async Task<Project?> GetByIdAsync(int projectId) =>
         await _projectRepository.GetByIdAsync(projectId);
 
-    /* Whoever creates a project becomes its Admin. The membership is added to the project's own
-       list, so EF inserts both rows in one SaveChanges: a project can never exist without its Admin,
-       even if the request dies halfway. */
+    /* A project is born with its own copy of the default roles, and whoever creates it becomes its
+       Admin. Roles and membership hang from the project itself, so EF inserts everything in one
+       SaveChanges: a project can never exist without its Admin, even if the request dies halfway. */
     public async Task<Project> CreateAsync(int creatorId, string key, string name, string? description)
     {
         string normalizedKey = key.Trim().ToUpperInvariant();
@@ -51,13 +52,16 @@ public partial class ProjectService
             throw new ArgumentException($"Project key '{normalizedKey}' is already in use.");
         }
 
+        List<ProjectRole> roles = DefaultRoles.Create();
+
         var project = new Project
         {
             Key = normalizedKey,
             Name = name.Trim(),
             Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
             CreatedAt = DateTimeOffset.UtcNow,
-            Members = [new ProjectMember { UserId = creatorId, Role = ProjectRole.Admin }]
+            Roles = roles,
+            Members = [new ProjectMember { UserId = creatorId, Role = roles.Single(r => r.Name == DefaultRoles.Admin) }]
         };
 
         await _projectRepository.AddAsync(project);

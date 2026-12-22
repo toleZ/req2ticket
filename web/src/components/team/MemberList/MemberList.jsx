@@ -5,10 +5,20 @@ import { ACTIONS_COL, HEAD, HEAD_CELL, ROLE_COL, TABLE, WRAP } from './MemberLis
  * The team as a table: who, with which role, and — for whoever may manage it — the remove
  * button. A real <table>, so a screen reader can say "Rol" when it reaches a badge.
  *
- * `canManage` decides whether the actions column exists at all. `adminCount` is how many Admins
- * the whole project has (not just the filtered rows): the last one is locked.
+ * `canManage` decides whether the actions column exists at all. `lockedReason(member)` is why
+ * that person cannot be changed (they are the last one who manages the project, or their role is
+ * higher than yours), or null. `assignableRoles` are the roles you may hand out.
  */
-export function MemberList({ members, meId, adminCount, canManage, savingId, onChangeRole, onRemove }) {
+export function MemberList({
+  members,
+  meId,
+  assignableRoles,
+  canManage,
+  savingId,
+  lockedReason,
+  onChangeRole,
+  onRemove,
+}) {
   return (
     <div className={WRAP}>
       <table className={TABLE}>
@@ -33,7 +43,8 @@ export function MemberList({ members, meId, adminCount, canManage, savingId, onC
               key={member.id}
               member={member}
               isMe={member.id === meId}
-              isLastAdmin={member.role === 'admin' && adminCount <= 1}
+              assignableRoles={assignableRoles}
+              lockedReason={lockedReason(member)}
               canManage={canManage}
               isSaving={savingId === member.id}
               onChangeRole={onChangeRole}

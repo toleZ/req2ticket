@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence } from 'motion/react'
 import { ChevronDown, Eye, LogOut, UserPlus } from 'lucide-react'
 
@@ -19,12 +19,23 @@ import { useCurrentProject } from '@/hooks/useCurrentProject'
 import { readSession } from '@/lib/auth'
 import { cn } from '@/lib/cn'
 import { errorMessage } from '@/lib/errors'
-import { findOption, ROLE_OPTIONS, SPRINT_ACTIVE } from '@/lib/options'
+import { SETTINGS_ITEM, projectPath } from '@/lib/navItems'
+import { SPRINT_ACTIVE } from '@/lib/options'
 import { PERMISSIONS } from '@/lib/permissions'
+import { loadStateOf, retryAll } from '@/lib/queries/loadState'
 import { useAddMember, useChangeMemberRole, useLeaveProject, useMembers, useRemoveMember } from '@/lib/queries/members'
+import { useRoles } from '@/lib/queries/roles'
 import { useSprints } from '@/lib/queries/sprints'
 import { useTickets } from '@/lib/queries/tickets'
-import { compareMembers, countAdmins, LAST_ADMIN_REASON } from '@/lib/roles'
+import {
+  canHandleRole,
+  compareMembers,
+  countManagers,
+  HIGHER_ROLE_REASON,
+  isManager,
+  LAST_MANAGER_REASON,
+  roleOf,
+} from '@/lib/roles'
 import { changeParams } from '@/lib/urlFilters'
 
 /* "4 tickets y 1 épica": the counts the API gives each member, in words. */
@@ -40,11 +51,13 @@ function assignedText(member) {
 /**
  * Equipo (PAGE-1): who is in the project and with which role. With members.manage you add people
  * by email, change roles inline and remove them; without it the same list shows read only.
- * The project always keeps one Admin: the last one is locked, with the reason.
+ * The project always keeps someone who manages it: the last one is locked, with the reason. So is
+ * anyone whose role is higher than yours, unless you manage the roles.
  */
 export function Team() {
   const { projectId, project, can } = useCurrentProject()
   const members = useMembers(projectId)
+  const rolesQuery = useRoles(projectId)
   const { data: tickets = [] } = useTickets(projectId)
   const { data: sprints = [] } = useSprints(projectId)
   const addMember = useAddMember(projectId)
@@ -70,19 +83,30 @@ export function Team() {
   const meId = readSession()?.user?.id
   const canManage = can(PERMISSIONS.MEMBERS_MANAGE)
   const list = members.data ?? []
-  const adminCount = countAdmins(list)
+  const roles = rolesQuery.data ?? []
+  const assignableRoles = roles.filter((role) => canHandleRole(role, can))
+  const managerCount = countManagers(list, roles)
   // A SuperAdmin may look at a project without being in it: then there is nothing to leave.
   const me = list.find((member) => member.id === meId) ?? null
-  const iAmLastAdmin = me?.role === 'admin' && adminCount === 1
-  const loadState = members.isError ? 'error' : members.isPending ? 'loading' : 'ready'
+  const loadState = loadStateOf(members, rolesQuery)
+
+  function isLastManager(member) {
+    return managerCount === 1 && isManager(roleOf(member, roles))
+  }
+
+  function lockedReason(member) {
+    if (isLastManager(member)) return LAST_MANAGER_REASON
+    if (!canHandleRole(roleOf(member, roles), can)) return HIGHER_ROLE_REASON
+    return null
+  }
 
   function handleSearchChange(text) {
     setSearch(text)
     changeParams(setParams, (next) => (text ? next.set('q', text) : next.delete('q')), true)
   }
 
-  function handleRoleFilterChange(role) {
-    changeParams(setParams, (next) => (role ? next.set('rol', role) : next.delete('rol')))
+  function handleRoleFilterChange(roleId) {
+    changeParams(setParams, (next) => (roleId ? next.set('rol', roleId) : next.delete('rol')))
   }
 
   function clearFilters() {
@@ -95,10 +119,10 @@ export function Team() {
 
   const query = normalize(search.trim())
   const visibleMembers = [...list]
-    .sort(compareMembers)
+    .sort(compareMembers(roles))
     .filter(
       (member) =>
-        (!roleFilter || member.role === roleFilter) &&
+        (!roleFilter || String(member.role.id) === roleFilter) &&
         (normalize(member.name).includes(query) || normalize(member.email).includes(query)),
     )
 
@@ -118,22 +142,23 @@ export function Team() {
 
   async function handleAdd(values) {
     const added = await addMember.mutateAsync(values)
-    toast.success(`${added.name} se sumó como ${findOption(ROLE_OPTIONS, added.role)?.label}`)
+    toast.success(`${added.name} se sumó como ${added.role.name}`)
   }
 
-  /* Lowering yourself from Admin is the one change you cannot undo alone: it asks first. */
-  function handleChangeRole(member, role) {
-    if (member.id === meId && member.role === 'admin' && role !== 'admin') {
-      setSelfDemotion({ member, role })
+  /* Giving up the management of the project is the one change you cannot undo alone: it asks first. */
+  function handleChangeRole(member, roleId) {
+    const next = roles.find((role) => String(role.id) === roleId)
+    if (member.id === meId && isManager(roleOf(member, roles)) && !isManager(next)) {
+      setSelfDemotion({ member, role: next })
       return
     }
-    saveRole(member, role)
+    saveRole(member, next)
   }
 
   async function saveRole(member, role) {
     try {
-      await changeRole.mutateAsync({ userId: member.id, role })
-      toast.success(`${member.name} ahora es ${findOption(ROLE_OPTIONS, role)?.label}`)
+      await changeRole.mutateAsync({ userId: member.id, roleId: role.id })
+      toast.success(`${member.name} ahora es ${role.name}`)
     } catch (err) {
       toast.error(errorMessage(err))
     }
@@ -159,10 +184,10 @@ export function Team() {
   return (
     <section>
       <PageHeader title="Equipo" meta={meta}>
-        {/* Any member may leave; the last Admin may not, or nobody could manage the project. */}
+        {/* Any member may leave; the last one who manages the project may not. */}
         {me &&
-          (iAmLastAdmin ? (
-            <Tooltip label={LAST_ADMIN_REASON} wrapsDisabled align="end">
+          (isLastManager(me) ? (
+            <Tooltip label={LAST_MANAGER_REASON} wrapsDisabled align="end">
               <Button size="sm" variant="neutral" disabled className="shrink-0">
                 <LogOut className="size-4" aria-hidden="true" />
                 Salir del proyecto
@@ -175,7 +200,7 @@ export function Team() {
             </Button>
           ))}
         {canManage && (
-          <Button size="sm" onClick={() => setIsAddOpen(true)} className="shrink-0">
+          <Button size="sm" onClick={() => setIsAddOpen(true)} disabled={loadState !== 'ready'} className="shrink-0">
             <UserPlus className="size-4" aria-hidden="true" />
             Agregar integrante
           </Button>
@@ -194,12 +219,24 @@ export function Team() {
           aria-hidden="true"
         />
       </button>
-      {isRolesOpen && <RolesPanel />}
+      {isRolesOpen && loadState === 'ready' && (
+        <>
+          <RolesPanel roles={roles} />
+          {can(PERMISSIONS.ROLES_MANAGE) && (
+            <Link
+              to={projectPath(project.key, SETTINGS_ITEM.to)}
+              className="mt-2 inline-block text-footnote font-medium text-blue-text hover:underline"
+            >
+              Gestionar roles
+            </Link>
+          )}
+        </>
+      )}
 
       {loadState === 'ready' && list.length > 0 && (
         <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
           <SearchBox value={search} placeholder="Buscar por nombre o email" onChange={handleSearchChange} />
-          <RoleFilterBar members={list} value={roleFilter} onChange={handleRoleFilterChange} />
+          <RoleFilterBar roles={roles} members={list} value={roleFilter} onChange={handleRoleFilterChange} />
         </div>
       )}
 
@@ -208,7 +245,7 @@ export function Team() {
           <Eye className="size-3.5 shrink-0" aria-hidden="true" />
           {project?.isArchived
             ? 'El proyecto está archivado: el equipo no se puede cambiar.'
-            : 'Solo los Admin del proyecto pueden gestionar el equipo.'}
+            : 'Tu rol no permite gestionar el equipo.'}
         </p>
       )}
 
@@ -218,7 +255,7 @@ export function Team() {
         loadingText="Cargando el equipo…"
         errorText="No se pudo cargar el equipo."
         emptyText="Todavía no hay integrantes."
-        onRetry={members.refetch}
+        onRetry={() => retryAll(members, rolesQuery)}
         className="mt-4"
       />
 
@@ -237,9 +274,10 @@ export function Team() {
         <MemberList
           members={visibleMembers}
           meId={meId}
-          adminCount={adminCount}
+          assignableRoles={assignableRoles}
           canManage={canManage}
           savingId={savingId}
+          lockedReason={lockedReason}
           onChangeRole={handleChangeRole}
           onRemove={(member) => setRemoveId(member.id)}
         />
@@ -247,7 +285,15 @@ export function Team() {
 
       {/* The sheet mounts only while it is open, so every opening starts its form from scratch. */}
       <AnimatePresence>
-        {isAddOpen && <MemberModal key="add" members={list} onClose={() => setIsAddOpen(false)} onSubmit={handleAdd} />}
+        {isAddOpen && (
+          <MemberModal
+            key="add"
+            members={list}
+            roles={assignableRoles}
+            onClose={() => setIsAddOpen(false)}
+            onSubmit={handleAdd}
+          />
+        )}
       </AnimatePresence>
 
       <AnimatePresence>
@@ -279,7 +325,7 @@ export function Team() {
       >
         <p>
           Vas a dejar de ver <strong className="font-semibold text-label">{project?.name}</strong>.{' '}
-          {me && assignedText(me)} Para volver, alguien con rol Admin te tiene que agregar de nuevo.
+          {me && assignedText(me)} Para volver, alguien que gestione el equipo te tiene que agregar de nuevo.
         </p>
       </ConfirmModal>
 
@@ -288,13 +334,16 @@ export function Team() {
           <ConfirmModal
             key="self-demotion"
             isOpen
-            title="Dejar de ser Admin"
-            confirmLabel={`Pasar a ${findOption(ROLE_OPTIONS, selfDemotion.role)?.label}`}
+            title="Dejar de gestionar el proyecto"
+            confirmLabel="Cambiar rol"
             pendingLabel="Guardando…"
             onClose={() => setSelfDemotion(null)}
-            onConfirm={() => changeRole.mutateAsync({ userId: selfDemotion.member.id, role: selfDemotion.role })}
+            onConfirm={() => changeRole.mutateAsync({ userId: selfDemotion.member.id, roleId: selfDemotion.role.id })}
           >
-            <p>Vas a dejar de poder gestionar el equipo y el proyecto. ¿Continuar?</p>
+            <p>
+              Como <strong className="font-semibold text-label">{selfDemotion.role.name}</strong> no vas a poder gestionar
+              a la vez el equipo y los roles. Para recuperarlo, te lo tiene que devolver alguien que sí pueda.
+            </p>
           </ConfirmModal>
         )}
       </AnimatePresence>

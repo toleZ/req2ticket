@@ -32,7 +32,7 @@ public class MembersController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Add([FromRoute] int pid, [FromBody] MemberAddRequest request)
     {
-        MemberSummary member = await _memberService.AddAsync(pid, request.Email, request.Role!.Value);
+        MemberSummary member = await _memberService.AddAsync(pid, await ActorAsync(pid), request.Email, request.RoleId!.Value);
         return StatusCode(StatusCodes.Status201Created, member);
     }
 
@@ -40,7 +40,8 @@ public class MembersController : ControllerBase
     [HttpPut("{userId:int}")]
     public async Task<IActionResult> ChangeRole([FromRoute] int pid, [FromRoute] int userId, [FromBody] MemberRoleRequest request)
     {
-        MemberSummary? member = await _memberService.ChangeRoleAsync(pid, userId, request.Role!.Value);
+        MemberSummary? member = await _memberService.ChangeRoleAsync(
+            pid, await ActorAsync(pid), userId, request.RoleId!.Value);
         return member is null ? NotFound() : Ok(member);
     }
 
@@ -48,23 +49,27 @@ public class MembersController : ControllerBase
     [HttpDelete("{userId:int}")]
     public async Task<IActionResult> Remove([FromRoute] int pid, [FromRoute] int userId)
     {
-        bool removed = await _memberService.RemoveAsync(pid, userId);
+        bool removed = await _memberService.RemoveAsync(pid, await ActorAsync(pid), userId);
         return removed ? NoContent() : NotFound();
     }
 
-    /* Leaving the project: any member may, except its last Admin (MemberService refuses that).
+    /* Leaving the project: any member may, except the last one who manages it (RoleService refuses that).
        No permission to check, so the filter does not look at archiving — this does, because
        leaving changes the project too (it unassigns your tickets). */
     [HttpDelete("me")]
     public async Task<IActionResult> Leave([FromRoute] int pid)
     {
-        ProjectAccess? access = await _accessService.GetAsync(pid, _currentUser.Id);
-        if (access is { IsArchived: true })
+        ProjectAccess actor = await ActorAsync(pid);
+        if (actor.IsArchived)
         {
             return BadRequest(new { message = "Project is archived." });
         }
 
-        bool removed = await _memberService.RemoveAsync(pid, _currentUser.Id);
+        bool removed = await _memberService.RemoveAsync(pid, actor, _currentUser.Id);
         return removed ? NoContent() : NotFound();
     }
+
+    // Never null here: [RequireProjectMember] already asked, and the answer is cached.
+    private async Task<ProjectAccess> ActorAsync(int projectId) =>
+        (await _accessService.GetAsync(projectId, _currentUser.Id))!;
 }

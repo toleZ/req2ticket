@@ -46,6 +46,7 @@ builder.Services.AddControllers(mvcOptions =>
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
 builder.Services.AddScoped<IProjectMemberRepository, ProjectMemberRepository>();
+builder.Services.AddScoped<IRoleRepository, RoleRepository>();
 builder.Services.AddScoped<IEpicRepository, EpicRepository>();
 builder.Services.AddScoped<ITicketRepository, TicketRepository>();
 builder.Services.AddScoped<ISprintRepository, SprintRepository>();
@@ -54,6 +55,7 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 builder.Services.AddScoped<ProjectService>();
 builder.Services.AddScoped<ProjectAccessService>();
+builder.Services.AddScoped<RoleService>();
 builder.Services.AddScoped<MemberService>();
 builder.Services.AddScoped<EpicService>();
 builder.Services.AddScoped<TicketService>();

@@ -59,7 +59,7 @@ export function AppShell() {
     id: item.id,
     code: item.key,
     name: item.name,
-    role: item.myRole ?? 'superAdmin',
+    role: item.myRole?.name ?? 'SuperAdmin',
     isArchived: item.isArchived,
   }))
 

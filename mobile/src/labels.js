@@ -15,12 +15,3 @@ export const TYPE_LABELS = {
   bug: 'Bug',
   fix: 'Fix',
 };
-
-export const ROLE_LABELS = {
-  admin: 'Admin',
-  productOwner: 'Product Owner',
-  scrumMaster: 'Scrum Master',
-  developer: 'Developer',
-  qa: 'QA',
-  viewer: 'Lector',
-};

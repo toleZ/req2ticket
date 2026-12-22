@@ -9,11 +9,11 @@
    changing a filter never asks the server again. */
 export const keys = {
   me: ['me'],
-  roles: ['roles'],
   users: ['users'],
   projects: ['projects', 'list'],
   project: (projectId) => ['projects', projectId],
   members: (projectId) => ['projects', projectId, 'members'],
+  roles: (projectId) => ['projects', projectId, 'roles'],
   workflow: (projectId) => ['projects', projectId, 'workflow'],
   epics: (projectId) => ['projects', projectId, 'epics'],
   epic: (projectId, epicId) => ['projects', projectId, 'epics', epicId],

@@ -18,6 +18,9 @@ import { MutationCache, QueryClient } from '@tanstack/react-query'
 
 import { toast } from '@/components/ui/Toast/toast'
 
+/* What the API answers when you lack a permission (ProjectAccessAttributes.cs). */
+const NO_PERMISSION = "You don't have permission to do this."
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -32,9 +35,16 @@ export const queryClient = new QueryClient({
     onError: (error) => {
       if (error?.status !== 403) return
 
-      toast.error('Tus permisos en este proyecto cambiaron.')
-      // The project details carry myPermissions: ['projects', pid] has exactly two parts.
-      queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] === 'projects' && query.queryKey.length === 2 })
+      // Only the permission filter's own message means that. A rule that answers 403 (a role with
+      // permissions you don't have) says its own, and the screen already shows it.
+      if (error.message === NO_PERMISSION) toast.error('Tus permisos en este proyecto cambiaron.')
+
+      /* The project details carry myPermissions: ['projects', pid] has exactly two parts. The roles
+         and the members say who may be handled, so a stale copy would offer the same thing again. */
+      queryClient.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          queryKey[0] === 'projects' && (queryKey.length === 2 || ['roles', 'members'].includes(queryKey[2])),
+      })
     },
   }),
 })
