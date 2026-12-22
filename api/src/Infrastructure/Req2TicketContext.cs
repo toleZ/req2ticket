@@ -14,6 +14,8 @@ public class Req2TicketContext : DbContext
 
     public DbSet<ProjectMember> ProjectMembers { get; set; }
 
+    public DbSet<ProjectRole> ProjectRoles { get; set; }
+
     public DbSet<Epic> Epics { get; set; }
 
     public DbSet<Ticket> Tickets { get; set; }
@@ -83,6 +85,40 @@ public class Req2TicketContext : DbContext
                 .WithMany()
                 .HasForeignKey(m => m.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            /* A role with members cannot be deleted: RoleService moves them to another one first.
+               NO ACTION for the same reason as Ticket.Parent: deleting the project cascades over its
+               members and its roles in one statement, and RESTRICT would refuse halfway. */
+            member.HasOne(m => m.Role)
+                .WithMany()
+                .HasForeignKey(m => m.RoleId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<ProjectRole>(role =>
+        {
+            // Deleting a project deletes its roles.
+            role.HasOne<Project>()
+                .WithMany(p => p.Roles)
+                .HasForeignKey(r => r.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            role.HasMany(r => r.Permissions)
+                .WithOne()
+                .HasForeignKey(p => p.RoleId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            role.HasIndex(r => new { r.ProjectId, r.Name }).IsUnique();
+        });
+
+        modelBuilder.Entity<RolePermission>(permission =>
+        {
+            permission.ToTable("RolePermissions");
+            permission.HasKey(p => new { p.RoleId, p.Permission });
+
+            // By name and not by number: adding a permission in the middle of the enum must never
+            // turn the saved ones into others.
+            permission.Property(p => p.Permission).HasConversion<string>().HasMaxLength(40);
         });
     }
 

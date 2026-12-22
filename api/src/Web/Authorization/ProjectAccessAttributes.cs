@@ -109,7 +109,7 @@ public sealed class RequirePlatformPermissionAttribute : Attribute, IAsyncResour
         int userId = services.GetRequiredService<CurrentUser>().Id;
         User? user = await services.GetRequiredService<IUserRepository>().GetByIdAsync(userId);
 
-        bool allowed = user is not null && ProjectPermissions.Has(null, user.PlatformRole, _permission);
+        bool allowed = user is not null && ProjectPermissions.Has([], user.PlatformRole, _permission);
         if (!allowed)
         {
             context.Result = RequireProjectMemberAttribute.Forbidden();

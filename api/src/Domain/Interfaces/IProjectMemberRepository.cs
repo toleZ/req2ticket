@@ -15,11 +15,13 @@ public interface IProjectMemberRepository
 
     Task<MemberSummary?> GetSummaryAsync(int projectId, int userId);
 
-    Task<int> CountWithRoleAsync(int projectId, ProjectRole role);
+    // A manager is a member whose role can manage both the members and the roles: with one of them,
+    // a project can always recover any other permission.
+    Task<int> CountManagersAsync(int projectId);
 
-    // The keys of the projects where this user is the only Admin: deleting them would leave those
+    // The keys of the projects where this user is the only manager: deleting them would leave those
     // projects with nobody to manage them.
-    Task<List<string>> GetKeysWhereOnlyAdminAsync(int userId);
+    Task<List<string>> GetKeysWhereOnlyManagerAsync(int userId);
 
     Task AddAsync(ProjectMember member);
 

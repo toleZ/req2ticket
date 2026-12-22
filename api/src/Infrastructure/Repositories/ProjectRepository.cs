@@ -42,14 +42,17 @@ public class ProjectRepository : BaseRepository<Project>, IProjectRepository
                 p.Description,
                 p.ArchivedAt,
                 p.CreatedAt,
-                p.Members.Where(m => m.UserId == userId).Select(m => (ProjectRole?)m.Role).FirstOrDefault(),
+                p.Members
+                    .Where(m => m.UserId == userId)
+                    .Select(m => new RoleRef(m.Role!.Id, m.Role.Name, m.Role.Color))
+                    .FirstOrDefault(),
                 p.Members.Count(),
-                p.Members.Count(m => m.Role == ProjectRole.Admin)))
+                p.Members.AsQueryable().Count(ProjectMemberRepository.IsManager)))
             .ToListAsync();
     }
 
     /* Two small queries instead of one clever one: the user's platform role, then the project with
-       the user's membership. Run once per request (ProjectAccessService caches it). The platform
+       the user's role and its permissions. Run once per request (ProjectAccessService caches it). The platform
        role is read from the database and not from the token, so a demotion takes effect on the
        next request instead of when the token expires. */
     public async Task<ProjectAccess?> GetAccessAsync(int projectId, int userId)
@@ -72,7 +75,15 @@ public class ProjectRepository : BaseRepository<Project>, IProjectRepository
             {
                 p.Key,
                 p.ArchivedAt,
-                Role = p.Members.Where(m => m.UserId == userId).Select(m => (ProjectRole?)m.Role).FirstOrDefault()
+                Role = p.Members
+                    .Where(m => m.UserId == userId)
+                    .Select(m => new RoleRef(m.Role!.Id, m.Role.Name, m.Role.Color))
+                    .FirstOrDefault(),
+                RolePermissions = p.Members
+                    .Where(m => m.UserId == userId)
+                    .SelectMany(m => m.Role!.Permissions)
+                    .Select(rp => rp.Permission)
+                    .ToList()
             })
             .FirstOrDefaultAsync();
 
@@ -88,7 +99,13 @@ public class ProjectRepository : BaseRepository<Project>, IProjectRepository
             return null;
         }
 
-        return new ProjectAccess(projectId, project.Key, project.ArchivedAt is not null, project.Role, platformRole.Value);
+        return new ProjectAccess(
+            projectId,
+            project.Key,
+            project.ArchivedAt is not null,
+            project.Role,
+            project.RolePermissions,
+            platformRole.Value);
     }
 
     /* One statement increments the counter and returns the value it had, so two requests can never

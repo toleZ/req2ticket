@@ -45,4 +45,6 @@ public class Project
     public int NextFixNumber { get; set; } = 1;
 
     public List<ProjectMember> Members { get; set; } = [];
+
+    public List<ProjectRole> Roles { get; set; } = [];
 }

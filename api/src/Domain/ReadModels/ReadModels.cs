@@ -14,20 +14,34 @@ public sealed record ProjectAccess(
     int ProjectId,
     string Key,
     bool IsArchived,
-    ProjectRole? Role,
+    RoleRef? Role,
+    IReadOnlyList<Permission> RolePermissions,
     PlatformRole PlatformRole)
 {
     public bool IsSuperAdmin => PlatformRole == PlatformRole.SuperAdmin;
 
-    // Effective, not nominal: a SuperAdmin counts as Admin, and an archived project keeps only
-    // what ProjectPermissions.AllowedWhileArchived allows.
-    public IReadOnlyList<Permission> Permissions => ProjectPermissions.For(Role, PlatformRole, IsArchived);
+    // Effective, not nominal: a SuperAdmin has them all, and an archived project keeps only what
+    // ProjectPermissions.AllowedWhileArchived allows.
+    public IReadOnlyList<Permission> Permissions => ProjectPermissions.For(RolePermissions, PlatformRole, IsArchived);
 
-    public bool Has(Permission permission) => ProjectPermissions.Has(Role, PlatformRole, permission);
+    public bool Has(Permission permission) => ProjectPermissions.Has(RolePermissions, PlatformRole, permission);
 }
 
-// One row of "my projects". MyRole is null when a SuperAdmin sees a project they are not in.
-// MemberCount and AdminCount feed the SuperAdmin's list: a project with no Admin needs one.
+// A role as a reference: what a member or a project shows of it.
+public sealed record RoleRef(int Id, string Name, EpicAccentColor? Color);
+
+// A role whole, for the screens that explain the roles and edit them.
+public sealed record RoleSummary(
+    int Id,
+    string Name,
+    string? Description,
+    EpicAccentColor? Color,
+    IReadOnlyList<Permission> Permissions,
+    int MemberCount);
+
+/* One row of "my projects". MyRole is null when a SuperAdmin sees a project they are not in.
+   MemberCount and ManagerCount feed the SuperAdmin's list: a project nobody inside can manage
+   needs someone (a manager is whoever IProjectMemberRepository.CountManagersAsync counts). */
 public sealed record ProjectListItem(
     int Id,
     string Key,
@@ -35,9 +49,9 @@ public sealed record ProjectListItem(
     string? Description,
     DateTimeOffset? ArchivedAt,
     DateTimeOffset CreatedAt,
-    ProjectRole? MyRole,
+    RoleRef? MyRole,
     int MemberCount,
-    int AdminCount);
+    int ManagerCount);
 
 /* The light version of a ticket, for lists and the board. No description and no lists: the
    detail brings those. ChecklistDone/Total are the progress of the type's main list
@@ -93,6 +107,6 @@ public sealed record MemberSummary(
     int UserId,
     string Name,
     string Email,
-    ProjectRole Role,
+    RoleRef Role,
     int AssignedTickets,
     int OwnedEpics);

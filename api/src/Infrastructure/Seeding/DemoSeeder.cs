@@ -1,6 +1,8 @@
 using Application.Services;
+using Domain.Common;
 using Domain.Entities;
 using Domain.Interfaces;
+using Domain.ReadModels;
 using Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -166,11 +168,11 @@ public class DemoSeeder
             admin.Id, "R2T", "Req2Ticket", "El producto que estamos construyendo: de requerimientos a tickets.");
         int pid = project.Id;
 
-        await _memberService.AddAsync(pid, productOwner.Email, ProjectRole.ProductOwner);
-        await _memberService.AddAsync(pid, scrumMaster.Email, ProjectRole.ScrumMaster);
-        await _memberService.AddAsync(pid, developer.Email, ProjectRole.Developer);
-        await _memberService.AddAsync(pid, qa.Email, ProjectRole.Qa);
-        await _memberService.AddAsync(pid, viewer.Email, ProjectRole.Viewer);
+        await AddMemberAsync(project, admin, productOwner, DefaultRoles.ProductOwner);
+        await AddMemberAsync(project, admin, scrumMaster, DefaultRoles.ScrumMaster);
+        await AddMemberAsync(project, admin, developer, DefaultRoles.Developer);
+        await AddMemberAsync(project, admin, qa, DefaultRoles.Qa);
+        await AddMemberAsync(project, admin, viewer, DefaultRoles.Viewer);
 
         DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
 
@@ -356,8 +358,8 @@ public class DemoSeeder
             admin.Id, "DEMO", "Tienda online", "Proyecto de ejemplo para probar sin miedo.");
         int pid = project.Id;
 
-        await _memberService.AddAsync(pid, developer.Email, ProjectRole.ScrumMaster);
-        await _memberService.AddAsync(pid, productOwner.Email, ProjectRole.Viewer);
+        await AddMemberAsync(project, admin, developer, DefaultRoles.ScrumMaster);
+        await AddMemberAsync(project, admin, productOwner, DefaultRoles.Viewer);
 
         DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
 
@@ -406,6 +408,16 @@ public class DemoSeeder
         return await _userService.CreateAsync(
             new User { Name = name, Email = email, PlatformRole = platformRole },
             password);
+    }
+
+    // `admin` is who adds them. By the role's name: the project was just created, so it still has the
+    // default ones.
+    private async Task AddMemberAsync(Project project, User admin, User user, string roleName)
+    {
+        ProjectAccess actor = (await _projectRepository.GetAccessAsync(project.Id, admin.Id))!;
+        int roleId = project.Roles.Single(r => r.Name == roleName).Id;
+
+        await _memberService.AddAsync(project.Id, actor, user.Email, roleId);
     }
 
     // Every epic is born open; closing one is an update (see Onboarding).
