@@ -6,7 +6,7 @@ acá y lo mandes en un PR.
 
 | Archivo | Qué es |
 |---|---|
-| `req2ticket.postman_collection.json` | La colección: 152 requests en 13 carpetas, con tests en todas |
+| `req2ticket.postman_collection.json` | La colección: 178 requests en 13 carpetas, con tests en todas |
 | `req2ticket.local.postman_environment.json` | El environment `req2ticket - Local`: solo `baseUrl` |
 
 ## Importar
@@ -37,9 +37,9 @@ Las carpetas, en el orden en que corren:
 | Carpeta | Qué prueba |
 |---|---|
 | 1. Auth | Login con cada rol, registro, credenciales mal, 401 sin token |
-| 2. Mi cuenta y roles | `/api/me`, cambio de contraseña, el catálogo de `/api/roles` |
+| 2. Mi cuenta | `/api/me`, cambio de contraseña |
 | 3. Proyectos | Crear, listar, editar; 404 para quien no es miembro; el SuperAdmin entra a todos |
-| 4. Miembros | Agregar, cambiar rol, el último Admin no se va ni se baja el rol |
+| 4. Miembros y roles | Los roles del proyecto, agregar y cambiar de rol, crear, editar y borrar roles, nadie da permisos que no tiene, siempre queda alguien que gestiona |
 | 5. Workflow | Estados sin salida, sin camino a Terminado, la plantilla |
 | 6. Épicas | Crear (nace abierta), validaciones, permisos, editar |
 | 7. Sprints | Crear, fechas, capacidad, no se inicia vacío |
@@ -48,7 +48,7 @@ Las carpetas, en el orden en que corren:
 | 10. Estados y ciclo del sprint | PATCH de estado con workflow, hijos abiertos, iniciar y completar sprint, sprint completado congelado |
 | 11. IA | Sugerencias de la IA: la feliz acepta 200 o 503 (sin clave, o con OpenRouter caído); pedidos inválidos y el Viewer sin permiso. Solo la primera gasta un pedido del cupo diario |
 | 12. Borrar y archivar | Borrados con permisos y en cascada, salir del proyecto, archivar y restaurar |
-| 13. Usuarios (SuperAdmin) | ABM de usuarios, nadie se borra a sí mismo, no queda un proyecto sin Admin |
+| 13. Usuarios (SuperAdmin) | ABM de usuarios, nadie se borra a sí mismo, no queda un proyecto sin quien lo gestione |
 
 No hay subcarpetas a propósito: la API de Postman pierde la URL de un request de tercer nivel y
 pone las subcarpetas primero, lo que rompería el orden del Runner.
