@@ -1,6 +1,7 @@
 import { PageHeader } from '@/components/layout/PageHeader/PageHeader'
 import { DangerZone } from '@/components/settings/DangerZone/DangerZone'
 import { ProjectDetailsForm } from '@/components/settings/ProjectDetailsForm/ProjectDetailsForm'
+import { RolesSection } from '@/components/settings/RolesSection/RolesSection'
 import { WorkflowEditor } from '@/components/settings/WorkflowEditor/WorkflowEditor'
 import { LoadState } from '@/components/ui/LoadState/LoadState'
 import { useCurrentProject } from '@/hooks/useCurrentProject'
@@ -9,7 +10,7 @@ import { useWorkflow } from '@/lib/queries/workflow'
 
 /**
  * Configuración del proyecto (PAGE-2), opened from the project menu: the project's data, its
- * workflow and the danger zone, each only as far as your permissions go. Your own account is a
+ * roles, its workflow and the danger zone, each only as far as your permissions go. Your own account is a
  * separate page, Mi cuenta (pages/Account.jsx).
  */
 export function Settings() {
@@ -26,6 +27,8 @@ export function Settings() {
       <PageHeader title="Configuración del proyecto" />
 
       <ProjectDetailsForm key={project.id} project={project} canEdit={can(PERMISSIONS.PROJECT_EDIT)} />
+
+      <RolesSection projectId={project.id} myRoleId={project.myRole?.id} canEdit={can(PERMISSIONS.ROLES_MANAGE)} />
 
       {workflow.isSuccess ? (
         <WorkflowEditor

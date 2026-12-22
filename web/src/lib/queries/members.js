@@ -29,7 +29,7 @@ export function useChangeMemberRole(projectId) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ userId, role }) => changeMemberRole(projectId, userId, role),
+    mutationFn: ({ userId, roleId }) => changeMemberRole(projectId, userId, roleId),
     onSuccess: (_, { userId }) => invalidateAfterMemberSave(queryClient, projectId, userId),
   })
 }

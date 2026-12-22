@@ -4,8 +4,16 @@
 export const FALLBACK_ERROR = 'Algo salió mal. Probá de nuevo.'
 
 /* The API answers in English. Messages listed here are shown in Spanish; any other one is shown
-   as it arrives. Each key has to match the API's text exactly (here, TicketService.cs). */
+   as it arrives. Each key has to match the API's text exactly. */
 const TRANSLATIONS = {
+  // RoleService.cs and MemberService.cs.
+  'A project needs at least one member who can manage members and roles.':
+    'Tiene que quedar al menos una persona que gestione el equipo y los roles.',
+  'A role with that name already exists in this project.': 'Ya hay un rol con ese nombre en el proyecto.',
+  'Choose a role for its members before deleting it.': 'Elegí con qué rol quedan sus integrantes antes de borrarlo.',
+  "The role doesn't exist in this project.": 'Ese rol ya no existe en el proyecto. Recargá la página.',
+  "You can't manage a role with permissions you don't have.": 'Ese rol tiene permisos que vos no tenés.',
+  // TicketService.cs.
   'The assignee needs a role that can work on tickets.':
     'No se le puede asignar el ticket: su rol en el proyecto no permite trabajar con tickets.',
   // AiService.cs and AiUnavailableException.cs.

@@ -2,25 +2,24 @@ import { useId } from 'react'
 
 import { LABEL } from '@/components/ui/Field/Field.styles'
 import { cn } from '@/lib/cn'
-import { ROLE_OPTIONS } from '@/lib/options'
+import { roleOption } from '@/lib/roles'
 import { DESCRIPTION, DOT, LIST, OPTION, OPTION_LABEL } from './RolePicker.styles'
 
 /**
  * The role inside the project, as a list of cards rather than a dropdown: what a role allows is
- * the whole reason to pick one over another, and a dropdown has no room to say it. Every role is
- * offered — who may hand them out is the members.manage permission, checked before this opens.
+ * the whole reason to pick one over another, and a dropdown has no room to say it.
  *
- * Highest role first, the order the team list reads in.
+ * `roles` are the ones you may hand out, in the order the API gives them. `value` is the role's id
+ * as a string, or '' while none is chosen.
  */
-export function RolePicker({ value, disabled = false, error, onChange }) {
+export function RolePicker({ roles, value, disabled = false, error, onChange }) {
   const name = useId()
-  const roles = [...ROLE_OPTIONS].reverse()
 
   return (
     <fieldset disabled={disabled}>
       <legend className={LABEL}>Rol</legend>
       <div className={LIST}>
-        {roles.map((role) => (
+        {roles.map(roleOption).map((role) => (
           <label key={role.value} className={OPTION}>
             <input
               type="radio"
@@ -33,7 +32,7 @@ export function RolePicker({ value, disabled = false, error, onChange }) {
             <span className={cn(DOT, role.dotClass)} aria-hidden="true" />
             <span className="min-w-0 flex-1">
               <span className={OPTION_LABEL}>{role.label}</span>
-              <span className={DESCRIPTION}>{role.description}</span>
+              {role.description && <span className={DESCRIPTION}>{role.description}</span>}
             </span>
           </label>
         ))}

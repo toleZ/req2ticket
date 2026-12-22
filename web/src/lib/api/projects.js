@@ -1,6 +1,7 @@
 import { del, get, post, put } from './client'
 
-/* My projects: [{ id, key, name, description, isArchived, myRole }]. */
+/* My projects: [{ id, key, name, description, isArchived, myRole: { id, name, color } }]. myRole is
+   null for a SuperAdmin who is not a member. */
 export function getProjects({ includeArchived = false } = {}) {
   return get(`/api/projects${includeArchived ? '?includeArchived=true' : ''}`)
 }

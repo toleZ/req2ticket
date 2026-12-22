@@ -13,9 +13,9 @@ import { projectPath } from '@/lib/navItems'
 import { useDeleteProject, useSetProjectArchived } from '@/lib/queries/projects'
 
 /**
- * Every project of the platform, archived ones included, for the SuperAdmin: its people, its
- * Admins and whether it is archived. A project with no Admin is flagged: nobody inside it can
- * manage it, so the SuperAdmin adds one from its Equipo page (the link).
+ * Every project of the platform, archived ones included, for the SuperAdmin: its people and whether
+ * it is archived. A project nobody inside can manage is flagged: the SuperAdmin adds someone from
+ * its Equipo page (the link).
  */
 export function ProjectTable({ projects }) {
   return (
@@ -69,9 +69,9 @@ function ProjectRow({ project }) {
       <span className="text-footnote text-label-secondary">
         {project.memberCount} {project.memberCount === 1 ? 'integrante' : 'integrantes'}
       </span>
-      {project.adminCount === 0 && (
-        <Link to={projectPath(project.key, 'team')} title="Agregale un Admin desde su Equipo">
-          <Badge tone="red">Sin Admin</Badge>
+      {project.managerCount === 0 && (
+        <Link to={projectPath(project.key, 'team')} title="Agregá desde su Equipo a alguien que lo gestione">
+          <Badge tone="red">Nadie lo gestiona</Badge>
         </Link>
       )}
     </span>

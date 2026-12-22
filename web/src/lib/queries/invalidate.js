@@ -8,6 +8,7 @@
      epics    ticketCount, openTicketsCount, doneTicketsCount  ← a ticket's epicId and status
      sprints  ticketCount, openTicketCount, committedPoints     ← a ticket's sprintId, status, points
      members  assignedTickets, ownedEpics                       ← a ticket's assigneeId, an epic's ownerId
+     roles    memberCount                                       ← a member's role
      tickets  openChildrenCount of the parent                   ← any ticket change (the list always refreshes)
 
    Invalidating a key refetches it only if some screen is showing it; otherwise it just marks it
@@ -88,15 +89,27 @@ function refreshIfMe(queryClient, projectId, userId) {
   refreshList(queryClient, keys.projects)
 }
 
-/* A member was added or their role changed: only the team (and my permissions, if it was me). */
+/* A member was added or their role changed: the team, how many people each role has, and my
+   permissions if it was me. */
 export function invalidateAfterMemberSave(queryClient, projectId, userId) {
   refreshList(queryClient, keys.members(projectId))
+  refreshList(queryClient, keys.roles(projectId))
   refreshIfMe(queryClient, projectId, userId)
+}
+
+/* A role was created, edited or deleted. Its name and colour show on each member, and it may be my
+   own: then what I can do changes too, and the name in my list of projects. */
+export function invalidateAfterRoleChange(queryClient, projectId) {
+  refreshList(queryClient, keys.roles(projectId))
+  refreshList(queryClient, keys.members(projectId))
+  refreshList(queryClient, keys.project(projectId))
+  refreshList(queryClient, keys.projects)
 }
 
 /* Removing a member unassigns their tickets and leaves their epics without an owner. */
 export function invalidateAfterMemberRemove(queryClient, projectId, userId) {
   refreshList(queryClient, keys.members(projectId))
+  refreshList(queryClient, keys.roles(projectId))
   refreshList(queryClient, keys.tickets(projectId))
   refreshList(queryClient, keys.epics(projectId))
   refreshIfMe(queryClient, projectId, userId)

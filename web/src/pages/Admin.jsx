@@ -48,7 +48,7 @@ function AdminPage() {
   const users = usersQuery.data ?? []
   const projects = projectsQuery.data ?? []
   const loadState = loadStateOf(usersQuery, projectsQuery)
-  const withoutAdmin = projects.filter((project) => project.adminCount === 0)
+  const unmanaged = projects.filter((project) => project.managerCount === 0)
 
   async function handleSubmit(values) {
     if (editing === 'new') {
@@ -99,10 +99,13 @@ function AdminPage() {
 
       {loadState === 'ready' && tab === 'projects' && (
         <>
-          {withoutAdmin.length > 0 && (
+          {unmanaged.length > 0 && (
             <div className="mt-4">
-              <Banner tone="warning" title={withoutAdmin.length === 1 ? 'Un proyecto sin Admin' : `${withoutAdmin.length} proyectos sin Admin`}>
-                Nadie adentro puede gestionarlos. Entrá a su Equipo y agregá a alguien como Admin.
+              <Banner
+                tone="warning"
+                title={unmanaged.length === 1 ? 'A un proyecto nadie lo gestiona' : `A ${unmanaged.length} proyectos nadie los gestiona`}
+              >
+                Nadie adentro puede cambiar su equipo y sus roles. Entrá a su Equipo y dale a alguien un rol que pueda.
               </Banner>
             </div>
           )}

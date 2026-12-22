@@ -1,7 +1,7 @@
 import { useId } from 'react'
 
 import { cn } from '@/lib/cn'
-import { ROLE_OPTIONS } from '@/lib/options'
+import { roleOption } from '@/lib/roles'
 import { COUNT, DOT, GROUP, OPTION } from './RoleFilterBar.styles'
 
 /**
@@ -12,18 +12,18 @@ import { COUNT, DOT, GROUP, OPTION } from './RoleFilterBar.styles'
  * Native radios underneath, so Tab lands on the group once and the arrows move the choice.
  * `value` is '' for "Todos".
  */
-export function RoleFilterBar({ members, value, onChange }) {
+export function RoleFilterBar({ roles, members, value, onChange }) {
   const name = useId()
 
   const options = [
     { value: '', label: 'Todos', dotClass: 'bg-label-secondary', count: members.length },
-    /* Highest role first, the order the table below reads in. ROLE_OPTIONS runs the other way. */
-    ...ROLE_OPTIONS.map((role) => ({
-      ...role,
-      count: members.filter((member) => member.role === role.value).length,
-    }))
-      .filter((role) => role.count > 0)
-      .reverse(),
+    // In the API's order, which is the one the table below reads in.
+    ...roles
+      .map((role) => ({
+        ...roleOption(role),
+        count: members.filter((member) => member.role.id === role.id).length,
+      }))
+      .filter((role) => role.count > 0),
   ]
 
   return (

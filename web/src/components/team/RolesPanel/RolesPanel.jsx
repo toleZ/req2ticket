@@ -1,30 +1,15 @@
 import { Check } from 'lucide-react'
 
-import { LoadState } from '@/components/ui/LoadState/LoadState'
-import { PERMISSION_LABELS, ROLE_OPTIONS } from '@/lib/options'
-import { useRoles } from '@/lib/queries/account'
+import { PERMISSION_LABELS } from '@/lib/options'
 
 /**
- * "¿Qué puede hacer cada rol?" (PAGE-1): every role against every permission, in plain words.
- * Everyone sees it, not only Admins, so a Developer understands why they cannot start a sprint.
+ * "¿Qué puede hacer cada rol?" (PAGE-1): every role of the project against every permission, in
+ * plain words. Everyone sees it, so a Developer understands why they cannot start a sprint. It is
+ * read only: the roles are edited in Configuración (RolesSection).
  *
- * The ticks come from the API (/api/roles), never from a copy of the matrix kept here. Being a
- * member is enough to see the whole project, so that row is ticked for everyone.
+ * Being a member is enough to see the whole project, so that row is ticked for everyone.
  */
-export function RolesPanel() {
-  const { data: roles, isPending, isError, refetch } = useRoles()
-
-  if (isPending || isError) {
-    return (
-      <LoadState
-        state={isError ? 'error' : 'loading'}
-        loadingText="Cargando los roles…"
-        errorText="No se pudieron cargar los roles."
-        onRetry={refetch}
-      />
-    )
-  }
-
+export function RolesPanel({ roles }) {
   const permissions = Object.keys(PERMISSION_LABELS)
 
   return (
@@ -37,8 +22,8 @@ export function RolesPanel() {
               Acción
             </th>
             {roles.map((role) => (
-              <th key={role.role} scope="col" className="eyebrow px-2 py-2.5 text-center font-semibold">
-                {ROLE_OPTIONS.find((option) => option.value === role.role)?.label ?? role.role}
+              <th key={role.id} scope="col" className="eyebrow px-2 py-2.5 text-center font-semibold">
+                {role.name}
               </th>
             ))}
           </tr>

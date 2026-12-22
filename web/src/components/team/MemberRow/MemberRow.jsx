@@ -6,38 +6,51 @@ import { IconButton } from '@/components/ui/IconButton/IconButton'
 import { Select } from '@/components/ui/Select/Select'
 import { toneOptions } from '@/components/ui/Select/Select.options'
 import { Tooltip } from '@/components/ui/Tooltip/Tooltip'
-import { findOption, ROLE_OPTIONS } from '@/lib/options'
-import { LAST_ADMIN_REASON } from '@/lib/roles'
+import { roleOption } from '@/lib/roles'
 import { ACTIONS, CELL, EMAIL, NAME, ROLE_CELL, ROW } from './MemberRow.styles'
-
-/* Highest role first in the inline select, the order the list reads in. */
-const ROLE_SELECT_OPTIONS = toneOptions([...ROLE_OPTIONS].reverse())
 
 /**
  * One person of the team. With `canManage` the role is an inline select and there is a remove
  * button; without it, the role is a badge and there are no actions at all (AUTH-1).
  *
- * `isLastAdmin`: this is the project's only Admin. Its select and remove button stay visible but
- * disabled, with the reason in a tooltip — a business rule, not a permission.
+ * `lockedReason`: why this person cannot be changed, or null. Their select and remove button stay
+ * visible but disabled, with the reason in a tooltip — a business rule, not a permission.
  */
-export function MemberRow({ member, isMe, isLastAdmin, canManage, isSaving, onChangeRole, onRemove }) {
-  const role = findOption(ROLE_OPTIONS, member.role)
-  const badge = <Badge tone={role?.tone}>{role?.label ?? member.role}</Badge>
+export function MemberRow({
+  member,
+  isMe,
+  assignableRoles,
+  lockedReason,
+  canManage,
+  isSaving,
+  onChangeRole,
+  onRemove,
+}) {
+  const role = roleOption(member.role)
+  const badge = (
+    <Badge tone={role.tone} className="max-w-full">
+      <span className="truncate">{role.label}</span>
+    </Badge>
+  )
+
+  // Someone with a higher role than you has one you cannot hand out: it is still what they have.
+  const options = assignableRoles.map(roleOption)
+  if (!options.some((option) => option.value === role.value)) options.unshift(role)
 
   const roleSelect = (
     <Select
       id={`member-role-${member.id}`}
-      value={member.role}
-      options={ROLE_SELECT_OPTIONS}
-      disabled={isLastAdmin || isSaving}
-      onChange={(next) => next !== member.role && onChangeRole(member, next)}
+      value={role.value}
+      options={toneOptions(options)}
+      disabled={Boolean(lockedReason) || isSaving}
+      onChange={(next) => next !== role.value && onChangeRole(member, next)}
     />
   )
 
   const roleControl = !canManage ? (
     badge
-  ) : isLastAdmin ? (
-    <Tooltip label={LAST_ADMIN_REASON} wrapsDisabled>
+  ) : lockedReason ? (
+    <Tooltip label={lockedReason} wrapsDisabled>
       {roleSelect}
     </Tooltip>
   ) : (
@@ -65,8 +78,8 @@ export function MemberRow({ member, isMe, isLastAdmin, canManage, isSaving, onCh
       {canManage && (
         <td className={CELL}>
           <div className={ACTIONS}>
-            {isLastAdmin ? (
-              <Tooltip label={LAST_ADMIN_REASON} wrapsDisabled align="end">
+            {lockedReason ? (
+              <Tooltip label={lockedReason} wrapsDisabled align="end">
                 <IconButton label={`Quitar a ${member.name} del proyecto`} variant="danger" disabled>
                   <Trash2 className="size-4" aria-hidden="true" />
                 </IconButton>
