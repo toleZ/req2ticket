@@ -16,7 +16,7 @@ import { Register } from '@/pages/Register'
 import { Settings } from '@/pages/Settings'
 import { Backlog } from '@/pages/Backlog'
 import { Tickets } from '@/pages/Tickets'
-import { Summary } from '@/pages/Summary'
+import { Home } from '@/pages/Home'
 import { Team } from '@/pages/Team'
 
 /* Every page of the work lives inside a project, under /p/<KEY>/… (the key is the address, so
@@ -42,7 +42,7 @@ export function App() {
           <Route path="/settings" element={<Navigate to="/account" replace />} />
 
           <Route path="/p/:projectKey" element={<ProjectGate />}>
-            <Route index element={<Summary />} />
+            <Route index element={<Home />} />
             <Route path="board" element={<Board />} />
             {/* Backlog is planning (the sprints and the tickets with no sprint); Tickets is the
                 whole list. The old /sprints address still works. */}
