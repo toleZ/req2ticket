@@ -9,17 +9,18 @@ import { CODE, POINTS, ROW, TITLE } from './TicketSummaryList.styles'
    edge, so the grey band crossed the full width to point at something you read on the left. */
 
 /**
- * A compact listing of tickets: today, the Backlog page's block of tickets with no sprint.
- * The expanded epic and sprint rows used to draw it too; they now show
+ * A compact listing of tickets: the Backlog page's block of tickets with no sprint, and Inicio's
+ * Lo mío. The expanded epic and sprint rows used to draw it too; they now show
  * TicketBreakdown, whose list borrows this one's look.
  *
  * Each row opens the ticket: `onSelectTicket` arrives from the page, which is the one holding
- * the modal.
+ * the modal. `showStatus={false}` drops the status badge where the list is already one status
+ * (Lo mío groups by it); the screen reader label still says it.
  *
  * The rows carry no padding of their own: the hover paints nothing, so there is no box that
  * needs air inside it and the text stays aligned with the rest of the panel.
  */
-export function TicketSummaryList({ tickets, revealFrom = null, onSelectTicket }) {
+export function TicketSummaryList({ tickets, revealFrom = null, showStatus = true, onSelectTicket }) {
   return (
     <ul className="flex flex-col gap-1.5">
       {tickets.map((ticket, index) => {
@@ -42,7 +43,7 @@ export function TicketSummaryList({ tickets, revealFrom = null, onSelectTicket }
               <span className={TITLE} title={ticket.title}>
                 {ticket.title}
               </span>
-              {status && <Badge tone={status.tone}>{status.label}</Badge>}
+              {showStatus && status && <Badge tone={status.tone}>{status.label}</Badge>}
               <span className={POINTS}>
                 {pointsText(ticket)}
               </span>

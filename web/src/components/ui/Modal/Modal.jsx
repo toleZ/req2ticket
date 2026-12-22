@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useIsPresent } from 'motion/react'
 import { X } from 'lucide-react'
 
 import { IconButton } from '@/components/ui/IconButton/IconButton'
@@ -15,11 +15,17 @@ import { PANEL_BASE, SCRIM, SIZE_CLASSES } from './Modal.styles'
 export function Modal({ isOpen, onClose, title, size = 'md', children }) {
   useEscapeKey(isOpen, onClose)
 
+  /* False once the page's <AnimatePresence> is taking this sheet away. From then on the sheet is
+     no longer "open" for the inner one either: if the page re-rendered during the exit while it
+     still was, motion would keep the leaving copy and add a present one, both with the same key,
+     and React warns "Encountered two children with the same key". */
+  const isPresent = useIsPresent()
+
   return (
     /* `propagate`: a detail sheet is unmounted by its page (see the pages' <AnimatePresence>),
        and this passes that exit down so the sheet closes the way it opened. */
     <AnimatePresence propagate>
-      {isOpen && (
+      {isOpen && isPresent && (
         <>
           <motion.div
             className={SCRIM}
